@@ -483,7 +483,7 @@ with header_left:
         <span class="shield-icon">🛡️</span>
         <div>
             <p class="console-title">AI Governance Console</p>
-            <p class="console-subtitle">Runtime Firewall &nbsp;·&nbsp; Cryptographic Audit Ledger &nbsp;·&nbsp; EU AI Act Compliant</p>
+            <p class="console-subtitle">Runtime Firewall &nbsp;·&nbsp; Cryptographic Audit Ledger</p>
         </div>
     </div>
     """, unsafe_allow_html=True)
