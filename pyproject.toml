@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "awesome-ai-governance-toolkit"
-version = "1.0.1"
-description = "Runtime firewall for LLMs — policy-as-code, PII scrubbing, SHA-256 audit chain and HITL dashboard. EU AI Act + NIST AI RMF compliant."
+version = "1.1.0"
+description = "Runtime firewall for LLMs — policy-as-code, PII scrubbing, hash-chained audit log and human review."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
@@ -15,7 +15,7 @@ keywords = [
     "eu-ai-act", "nist", "audit", "pii", "firewall",
 ]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Legal Industry",
     "License :: OSI Approved :: Apache Software License",
@@ -57,7 +57,10 @@ packages = ["src", "ai_governance_toolkit"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "sentinel.py" = "sentinel.py"
-"config"      = "config"
+"config/policies"          = "config/policies"
+"config/bias_lexicon.json" = "config/bias_lexicon.json"
+"dashboard.py"             = "dashboard.py"
+"demo_seed.py"             = "demo_seed.py"
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -67,6 +70,7 @@ include = [
     "config/**",
     "assets/**",
     "dashboard.py",
+    "demo_seed.py",
     "requirements.txt",
     "README.md",
     "LICENSE",

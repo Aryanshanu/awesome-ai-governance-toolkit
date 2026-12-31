@@ -49,9 +49,9 @@ EU AI Act — Governance and Enforcement (Articles 56–94)
 Article 56 — European AI Office: Oversees GPAI model regulation. Supports member states.
 Article 63 — Market Surveillance: National authorities monitor compliance. Powers to
 request documentation, conduct evaluations, order withdrawal of non-compliant AI.
-Article 71 — Fines: Up to €35M or 7% global annual turnover for prohibited AI violations.
+Article 99 — Fines: Up to €35M or 7% global annual turnover for prohibited AI violations.
 Up to €15M or 3% for high-risk AI violations. Up to €7.5M or 1.5% for false information.
-Article 72 — Penalties for SMEs: Proportionate fines respecting SME interests.
+Article 99(6) — Penalties for SMEs: Proportionate fines respecting SME interests.
 GDPR ALIGNMENT: AI Act complements GDPR. DPIAs must consider AI Act requirements.
 Data minimisation principles apply to AI training data governance.
 """,

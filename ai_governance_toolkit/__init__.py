@@ -1,7 +1,7 @@
 """
 Awesome AI Governance Toolkit
 Runtime firewall for LLMs — policy-as-code, PII scrubbing,
-SHA-256 audit chain, and HITL dashboard.
+hash-chained audit log, and human review.
 
 Quick start:
     from ai_governance_toolkit import Sentinel
@@ -14,4 +14,4 @@ Quick start:
 from sentinel import Sentinel, VerificationResult
 
 __all__ = ["Sentinel", "VerificationResult"]
-__version__ = "1.0.1"
+__version__ = "1.1.0"

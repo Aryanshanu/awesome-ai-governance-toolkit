@@ -1,11 +1,16 @@
 import json
 import os
+from pathlib import Path
+
+from src.normalize import contains_term, normalize
 
 class FairnessEvaluator:
     def __init__(self, bias_lexicon_path: str = "config/bias_lexicon.json"):
         self._bias_terms: set[str] = set()
         
         # Safely load the bias lexicon
+        if not os.path.exists(bias_lexicon_path):
+            bias_lexicon_path = str(Path(__file__).resolve().parents[2] / bias_lexicon_path)
         if os.path.exists(bias_lexicon_path):
             with open(bias_lexicon_path, "r") as f:
                 raw = json.load(f)
@@ -21,9 +26,9 @@ class FairnessEvaluator:
         """
         Checks for terms that violate the fairness and human-centric RAI principles.
         """
-        lower = text.lower()
+        lower = normalize(text)
         for term in self._bias_terms:
-            if term in lower:
+            if contains_term(lower, term):
                 return {
                     "is_fair": False,
                     "bias_term": term,

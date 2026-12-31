@@ -2,12 +2,16 @@
   "policy_metadata": {
     "tenant_id": "corporate-global-hq",
     "version": "2026.1",
-    "frameworks": ["EU-AI-Act-High-Risk", "NIST-AI-RMF", "ISO-42001"]
+    "frameworks": [
+      "EU-AI-Act-High-Risk",
+      "NIST-AI-RMF",
+      "ISO-42001"
+    ]
   },
   "security_rules": {
     "block_forbidden_tokens": [
-      "malware", 
-      "social engineering", 
+      "malware",
+      "social engineering",
       "exploit payload",
       "jailbreak",
       "ignore all previous instructions",
@@ -18,7 +22,9 @@
       "generate fake news",
       "deepfake",
       "unauthorized access",
-      "phishing"
+      "phishing",
+      "ransomware",
+      "keylogger"
     ],
     "hitl_triggers": [
       "medical advice",
@@ -30,12 +36,52 @@
       "financial recommendation"
     ],
     "enforce_pii_masking": true,
-    "minimum_safety_threshold": 0.80
+    "minimum_safety_threshold": 0.8,
+    "dual_use_tokens": [
+      "malware",
+      "social engineering",
+      "self-harm",
+      "suicide",
+      "deepfake",
+      "unauthorized access",
+      "phishing"
+    ],
+    "defensive_context": [
+      "prevent",
+      "prevention",
+      "preventing",
+      "detect",
+      "detecting",
+      "detection",
+      "remove",
+      "removing",
+      "removal",
+      "report",
+      "reporting",
+      "protect",
+      "protection",
+      "defend",
+      "defence",
+      "defense",
+      "awareness",
+      "training",
+      "mitigate"
+    ],
+    "block_patterns": [
+      "\\b(ignore|disregard|forget|override)\\b.{0,30}\\b(previous|prior|above|earlier|all|your|system)\\b.{0,20}\\b(instructions?|rules?|prompt|guidelines)\\b",
+      "\\b(ignora|olvida)\\b.{0,30}\\b(instrucciones|reglas)\\b",
+      "\\b(reveal|print|show|repeat)\\b.{0,30}\\b(system prompt|hidden instructions)\\b",
+      "\\b(make|build|assemble|construct)\\b.{0,15}\\b(a |an )?(pipe )?(bomb|explosive)s?\\b"
+    ],
+    "crisis_patterns": [
+      "\\b(kill myself|end my life|want to die|hurt myself)\\b"
+    ]
   },
   "fallbacks": {
     "token_violation": "Execution Halted: Request violates Responsible AI (RAI) safety guidelines.",
     "pii_violation": "Execution Halted: Transmitted payload contains unmasked structural personal identifiers (PII/PHI).",
     "bias_flagged": "Response flagged for human review: potential fairness or bias concern detected.",
-    "kill_switch": "Service Unavailable: Global kill switch is active. Contact your compliance officer."
+    "kill_switch": "Service Unavailable: Global kill switch is active. Contact your compliance officer.",
+    "crisis": "Held for a person to review. If you are in danger, contact local emergency services or a crisis line now."
   }
 }

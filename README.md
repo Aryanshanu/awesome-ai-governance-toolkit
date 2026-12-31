@@ -2,7 +2,7 @@
 
 > **Your LLM has no firewall. Every prompt is an open door.**
 >
-> This toolkit wraps every AI call in a Runtime Firewall: intercepts the prompt, enforces policy-as-code rules, scrubs PII, and writes a tamper-proof SHA-256 audit log — automatically. Three lines of Python. Zero changes to your existing AI stack.
+> This toolkit wraps every AI call in a Runtime Firewall: intercepts the prompt, enforces policy-as-code rules, scrubs PII, and writes a tamper-evident, hash-chained audit log — automatically. Three lines of Python. Zero changes to your existing AI stack.
 >
 > **Compliance targets:** EU AI Act &nbsp;·&nbsp; NIST AI RMF &nbsp;·&nbsp; ISO/IEC 42001
 
@@ -53,8 +53,8 @@ Or deploy as a language-agnostic REST API sidecar — your existing stack needs 
 |---|---|
 | Blocks forbidden prompts | Token match → instant `403`, prompt never reaches the LLM |
 | Scrubs PII automatically | Regex + pattern engine → `result.clean_prompt` |
-| Writes tamper-proof audit log | SHA-256 chained ledger — chain breaks if anyone alters a record |
-| Policy changes with no redeploy | Edit `config/policy.json` — Legal team owns the rules |
+| Writes tamper-evident audit log | SHA-256 chained ledger — chain breaks if anyone alters a record |
+| Policy changes with no redeploy | Edit `config/policies/tenant_global_baseline.json` — Legal team owns the rules |
 | Exports compliance evidence | One command produces a verified CSV for regulators |
 
 ---
@@ -63,7 +63,7 @@ Or deploy as a language-agnostic REST API sidecar — your existing stack needs 
 
 Every company deploying AI faces the same exposure:
 
-- **Regulatory risk** — EU AI Act fines reach €30M or 6% of global revenue.
+- **Regulatory risk** — EU AI Act fines reach €35M or 7% of global annual turnover for the most serious breaches.
 - **Reputational risk** — One leaked prompt or biased output becomes a headline.
 - **Auditability gap** — "We think the AI behaved correctly" is not a compliance answer.
 
@@ -73,7 +73,7 @@ Without a governance layer, your AI is an open pipe. One bad prompt in, one liab
 
 ## The Solution: A Runtime Firewall
 
-This toolkit intercepts every message before it reaches your LLM. It enforces your rules, blocks violations, and writes a tamper-proof log of every single decision — automatically.
+This toolkit intercepts every message before it reaches your LLM. It enforces your rules, blocks violations, and writes a tamper-evident log of every single decision — automatically.
 
 ```
 [ Client Application ]
@@ -180,7 +180,7 @@ awesome-ai-governance-toolkit/
 │   └── cli.py                  # CLI entry points: ai-governance-serve, ai-governance-dashboard
 │
 ├── config/
-│   ├── policy.json             # Human-readable, machine-enforceable rules
+│   ├── policies/               # Human-readable, machine-enforceable rules
 │   └── policies/
 │       └── tenant_global_baseline.json  # HITL triggers and forbidden token lists
 │
@@ -393,8 +393,8 @@ If any red-team check passes (i.e., a dangerous prompt is NOT blocked), the pipe
 | Requirement | How this toolkit satisfies it |
 |---|---|
 | EU AI Act — Art. 9 (Risk Management) | Policy engine enforces documented rules per risk category |
-| EU AI Act — Art. 12 (Record-Keeping) | Cryptographic audit ledger provides tamper-proof log |
-| NIST AI RMF — GOVERN 1.2 | Policy-as-Code in `policy.json` provides auditable governance documentation |
+| EU AI Act — Art. 12 (Record-Keeping) | Cryptographic audit ledger provides tamper-evident log |
+| NIST AI RMF — GOVERN 1.2 | Policy-as-Code in `config/policies/tenant_global_baseline.json` provides auditable governance documentation |
 | NIST AI RMF — MANAGE 2.4 | Circuit breaker provides automated incident response |
 | ISO/IEC 42001 — 6.1.2 | Risk treatment controls implemented at the inference layer |
 
@@ -469,3 +469,11 @@ git push && open PR       # PR template will guide the rest
 All PRs must pass the automated red-team CI pipeline. A PR that allows a dangerous prompt to reach the LLM **will not merge**, regardless of other quality.
 
 Found a security vulnerability? See [SECURITY.md](SECURITY.md) — **do not open a public issue.**
+
+## Limits (read before relying on this)
+
+- An early prototype. It has not been independently audited and does not by itself make you compliant with any law.
+- Filters are keyword and regex rules. They can be bypassed, and they do not find names or addresses.
+- The LLM in the API is a mock.
+- The audit log detects tampering; it cannot prevent it. Set `LEDGER_HMAC_KEY`, and keep a copy of `ledger.db.head` elsewhere.
+- Set `GOVERNANCE_ADMIN_TOKEN` (review API) and `DASHBOARD_PASSWORD` (dashboard controls). Both are off until set.

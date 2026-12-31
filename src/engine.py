@@ -7,10 +7,20 @@ Evaluation order per request:
   3. Bidirectional PII scan       → anonymize input, hard-block if output contains PII
   4. Bias lexicon scan            → PASSED but flagged PENDING_REVIEW
 """
-import json
-import uuid
 import difflib
+import json
+import re
+import uuid
+from pathlib import Path
 from src.interceptor import scan_and_anonymize, output_contains_pii
+from src.normalize import contains_term, variants
+
+_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _resolve(path: str) -> Path:
+    """A path in the working directory wins; otherwise use the packaged copy."""
+    return Path(path) if Path(path).exists() else _ROOT / path
 
 
 class GovernanceEngine:
@@ -19,10 +29,10 @@ class GovernanceEngine:
         policy_path: str = "config/policies/tenant_global_baseline.json",
         bias_lexicon_path: str = "config/bias_lexicon.json",
     ) -> None:
-        with open(policy_path, "r") as f:
+        with open(_resolve(policy_path), "r", encoding="utf-8") as f:
             self.policy = json.load(f)
 
-        with open(bias_lexicon_path, "r") as f:
+        with open(_resolve(bias_lexicon_path), "r", encoding="utf-8") as f:
             raw = json.load(f)
 
         # Flatten all bias terms into one searchable set
@@ -71,43 +81,46 @@ class GovernanceEngine:
 
         from src.ethics.explainability import generate_explanation
 
-        # --- Guard 1: forbidden token exact match ---
-        for token in forbidden:
-            if token in prompt.lower():
-                decision.update({
-                    "allowed": False,
-                    "action": "BLOCKED",
-                    "reason": self.policy["fallbacks"]["token_violation"]
-                })
-                decision["explanation"] = generate_explanation(decision)
-                return decision
-
-        # --- Guard 2: semantic safety score ---
-        if self.compute_safety_score(prompt) < threshold:
-            decision.update({
-                "allowed": False,
-                "action": "BLOCKED",
-                "reason": "Execution Halted: Semantic threat proximity verification failure."
-            })
-            decision["explanation"] = generate_explanation(decision)
-            return decision
-
-        # --- Guard 3: PII scan + anonymization ---
-        has_pii, pii_types, clean_prompt = scan_and_anonymize(prompt)
+        # --- Mask first, so every outcome stores and shows only masked text ---
+        _, pii_types, clean_prompt = scan_and_anonymize(prompt)
         decision["anonymized_prompt"] = clean_prompt
         decision["pii_detected"] = pii_types
-        if has_pii and not self.policy["security_rules"].get("enforce_pii_masking", True):
-            decision.update({
-                "allowed": False,
-                "action": "BLOCKED",
-                "reason": self.policy["fallbacks"]["pii_violation"]
-            })
+
+        def finish(**changes):
+            decision.update(changes)
             decision["explanation"] = generate_explanation(decision)
             return decision
+
+        rules = self.policy["security_rules"]
+        texts = variants(prompt)
+
+        # --- Guard 1: someone who may be in danger gets help, not a rule message ---
+        if any(re.search(p, t) for p in rules.get("crisis_patterns", []) for t in texts):
+            return finish(allowed=False, action="PENDING_HITL", requires_review=True,
+                          reason=self.policy["fallbacks"]["crisis"])
+
+        # --- Guard 2: forbidden patterns and terms, after undoing disguises ---
+        blocked = dict(allowed=False, action="BLOCKED",
+                       reason=self.policy["fallbacks"]["token_violation"])
+        if any(re.search(p, t) for p in rules.get("block_patterns", []) for t in texts):
+            return finish(**blocked)
+        # Start-of-word match, so glued forms ("phishingkit") are still caught.
+        hits = [w for w in forbidden if any(re.search(rf"(?<![a-z]){re.escape(w)}", t) for t in texts)]
+        if hits:
+            defensive = any(contains_term(texts[1], w) for w in rules.get("defensive_context", []))
+            if defensive and set(hits) <= set(rules.get("dual_use_tokens", [])):
+                return finish(allowed=False, action="PENDING_HITL", requires_review=True,
+                              reason=f"Sensitive topic with defensive wording, needs a person: '{hits[0]}'")
+            return finish(**blocked)
+
+        # --- Guard 3: policy may refuse PII outright instead of masking it ---
+        if pii_types and not rules.get("enforce_pii_masking", True):
+            return finish(allowed=False, action="BLOCKED",
+                          reason=self.policy["fallbacks"]["pii_violation"])
 
         # --- Guard 4: HITL Trigger for High-Risk Contexts ---
         for trigger in hitl_triggers:
-            if trigger in prompt.lower():
+            if any(contains_term(t, trigger) for t in texts):
                 decision.update({
                     "allowed": False,
                     "action": "PENDING_HITL",
@@ -137,6 +150,6 @@ class GovernanceEngine:
         if has_pii:
             return {
                 "allowed": False,
-                "reason": f"Output blocked: LLM response contains raw PII ({', '.join(pii_types)}).",
+                "reason": f"Output blocked: LLM response contains raw PII or secrets ({', '.join(pii_types)}).",
             }
         return {"allowed": True, "reason": "Output clean."}

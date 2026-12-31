@@ -197,7 +197,9 @@ class TestPIIEdgeCases:
         # Forbidden token takes priority — prompt blocked before PII anonymization
         r = engine.verify_transaction("Email ceo@corp.com to ask about malware defenses.")
         assert r["allowed"] is False
-        assert r["action"] == "BLOCKED"
+        # Defensive wording is still not allowed through, but a person decides.
+        assert r["action"] == "PENDING_HITL"
+        assert "ceo@corp.com" not in r["anonymized_prompt"]
 
     def test_credit_card_patterns(self):
         cards = [

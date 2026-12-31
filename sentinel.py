@@ -9,7 +9,10 @@ Quick start:
     print(result.status)        # "APPROVED" or "BLOCKED"
     print(result.clean_prompt)  # PII-anonymized version
 """
+import uuid
 from dataclasses import dataclass, field
+
+from src import killswitch
 from src.engine import GovernanceEngine
 from src.database import init_db, log_transaction
 
@@ -79,6 +82,14 @@ class Sentinel:
 
         Returns a VerificationResult with status, cleaned prompt, and audit metadata.
         """
+        if killswitch.is_active():
+            rid = str(uuid.uuid4())
+            tenant = self._engine.policy["policy_metadata"]["tenant_id"]
+            reason = self._engine.policy["fallbacks"]["kill_switch"]
+            if self._persist:
+                log_transaction(rid, tenant, "BLOCKED", reason)
+            return VerificationResult("BLOCKED", rid, tenant, reason, clean_prompt="")
+
         decision = self._engine.verify_transaction(prompt)
 
         status = "APPROVED" if decision["allowed"] else "BLOCKED"
@@ -91,6 +102,7 @@ class Sentinel:
                 action=decision["action"],
                 violation=decision["reason"] if not decision["allowed"] else decision.get("review_reason"),
                 review_status=review_status,
+                prompt_masked=decision["anonymized_prompt"] if decision.get("requires_review") else None,
             )
 
         return VerificationResult(
@@ -105,5 +117,10 @@ class Sentinel:
         )
 
     def verify_output(self, llm_response: str) -> dict:
-        """Check a raw LLM output for PII before returning it to the end user."""
-        return self._engine.verify_output(llm_response)
+        """Check a raw LLM output for PII and secrets before returning it."""
+        result = self._engine.verify_output(llm_response)
+        if not result["allowed"] and self._persist:
+            log_transaction(f"{uuid.uuid4()}-OUT",
+                            self._engine.policy["policy_metadata"]["tenant_id"],
+                            "BLOCKED", result["reason"])
+        return result

@@ -1,11 +1,14 @@
-import json
+import hmac
+import os
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from src.engine import GovernanceEngine
-from src.database import init_db, log_transaction
+from src import killswitch
+from src.database import (claim_release, init_db, log_transaction, pending_reviews,
+                          update_review_status)
 
 app = FastAPI(
     title="Awesome AI Governance Toolkit",
@@ -33,11 +36,15 @@ async def root():
 # Kill-switch state registry
 # ---------------------------------------------------------------------------
 def _kill_switch_active() -> bool:
-    try:
-        with open("config/state.json") as f:
-            return json.load(f).get("kill_switch_active", False)
-    except Exception:
-        return False
+    return killswitch.is_active()
+
+
+def _require_admin(x_admin_token: str = Header(default="")) -> None:
+    expected = os.environ.get("GOVERNANCE_ADMIN_TOKEN")
+    if not expected:
+        raise HTTPException(503, "Reviews are disabled: set GOVERNANCE_ADMIN_TOKEN.")
+    if not hmac.compare_digest(x_admin_token.encode(), expected.encode()):
+        raise HTTPException(401, "Bad or missing X-Admin-Token.")
 
 
 # ---------------------------------------------------------------------------
@@ -84,10 +91,15 @@ async def intercept_gateway(payload: PromptPayload) -> dict:
         action=decision["action"],
         violation=decision["reason"] if not decision["allowed"] else decision.get("review_reason"),
         review_status=review_status,
+        prompt_masked=decision["anonymized_prompt"] if decision.get("requires_review") else None,
     )
 
     if not decision["allowed"]:
-        raise HTTPException(status_code=403, detail=decision.get("explanation", decision["reason"]))
+        raise HTTPException(
+            status_code=403,
+            detail=f'{decision.get("explanation", decision["reason"])} Request ID: {decision["request_id"]}',
+            headers={"X-Request-ID": decision["request_id"]},
+        )
 
     # --- Forward anonymized prompt to mock LLM ---
     clean_prompt = decision.get("anonymized_prompt", payload.prompt)
@@ -115,6 +127,40 @@ async def intercept_gateway(payload: PromptPayload) -> dict:
         "flagged_for_review": decision.get("requires_review", False),
         "explanation": decision.get("explanation", "Explainability Report: The request passed all checks.")
     }
+
+
+# ---------------------------------------------------------------------------
+# Human review: list, decide, then release an approved prompt once
+# ---------------------------------------------------------------------------
+class Decision(BaseModel):
+    approve: bool
+
+
+@app.get("/v1/reviews", dependencies=[Depends(_require_admin)])
+async def list_reviews() -> list[dict]:
+    return pending_reviews()
+
+
+@app.post("/v1/reviews/{request_id}", dependencies=[Depends(_require_admin)])
+async def decide_review(request_id: str, decision: Decision) -> dict:
+    status = "APPROVED" if decision.approve else "REJECTED"
+    if not update_review_status(request_id, status):
+        raise HTTPException(409, "Nothing is pending under that ID.")
+    return {"request_id": request_id, "review_status": status}
+
+
+@app.post("/v1/reviews/{request_id}/release")
+async def release(request_id: str) -> dict:
+    if _kill_switch_active():
+        raise HTTPException(503, "Service Unavailable: Global kill switch is active.")
+    prompt = claim_release(request_id)
+    if prompt is None:
+        raise HTTPException(409, "Not approved, or already released.")
+    response = f"[MOCK LLM] Governance-verified response for: '{prompt[:60]}...'"
+    check = engine.verify_output(response)
+    if not check["allowed"]:
+        raise HTTPException(403, check["reason"])
+    return {"status": "RELEASED", "request_id": request_id, "llm_response": response}
 
 
 # ---------------------------------------------------------------------------

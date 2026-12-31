@@ -3,7 +3,10 @@ AI Governance Console — Premium Dashboard
 Design system: Cyber-Governance Console (Stitch)
 """
 import hashlib
+import hmac
+import html
 import json
+import os
 import sqlite3
 import time
 from datetime import datetime, timezone
@@ -337,6 +340,8 @@ hr { border-color: #21262d !important; }
 # ─────────────────────────────────────────────────────────────────────────────
 # State helpers
 # ─────────────────────────────────────────────────────────────────────────────
+from src import killswitch
+
 STATE_PATH = "config/state.json"
 API_BASE   = "http://localhost:8000"
 
@@ -344,8 +349,10 @@ API_BASE   = "http://localhost:8000"
 try:
     from src.database import init_db as _init_db
     _init_db()
-    from demo_seed import seed_demo_db as _seed
-    _seed()
+    import os as _os
+    if _os.environ.get("GOVERNANCE_DEMO") == "1":   # demo rows only when asked for
+        from demo_seed import seed_demo_db as _seed
+        _seed()
 except Exception:
     pass
 
@@ -353,20 +360,17 @@ except Exception:
 def _read_state() -> dict:
     try:
         with open(STATE_PATH) as f:
-            return json.load(f)
+            state = json.load(f)
     except Exception:
-        return {"kill_switch_active": False}
+        state = {}
+    state["kill_switch_active"] = killswitch.is_active()
+    return state
 
 
-def _write_state(active: bool) -> None:
-    state = {
-        "kill_switch_active": active,
-        "last_toggled_by": "dashboard-operator",
-        "last_toggled_at": datetime.now(timezone.utc).isoformat(),
-    }
-    import os; os.makedirs("config", exist_ok=True)
-    with open(STATE_PATH, "w") as f:
-        json.dump(state, f, indent=2)
+def _is_admin() -> bool:
+    expected = os.environ.get("DASHBOARD_PASSWORD")
+    given = st.session_state.get("admin_password", "")
+    return bool(expected) and hmac.compare_digest(given.encode(), expected.encode())
 
 
 def _load_ledger(query: str) -> pd.DataFrame:
@@ -420,13 +424,17 @@ with st.sidebar:
     st.markdown("---")
     st.markdown('<div class="kill-switch-label">Emergency Control</div>', unsafe_allow_html=True)
 
+    st.text_input("Operator password", type="password", key="admin_password",
+                  help="Set DASHBOARD_PASSWORD on the server to enable controls.")
     kill_switch = st.toggle(
+        disabled=not _is_admin(),
         "Global Kill Switch",
         value=is_active,
         help="Halts ALL inbound AI requests immediately. Returns 503 to all callers.",
     )
     if kill_switch != is_active:
-        _write_state(kill_switch)
+        if _is_admin():
+            killswitch.set_active(kill_switch, "dashboard-operator")
         st.rerun()
 
     st.markdown("---")
@@ -574,15 +582,15 @@ with col_right:
                     st.markdown(f"""
                     <div class="review-item" style="margin-bottom:0;">
                         <div class="review-item-id" style="color:{color}">{icon} {rid_display}</div>
-                        <div class="review-item-rule">{rule}</div>
+                        <div class="review-item-rule">{html.escape(rule)}</div>
                     </div>
                     """, unsafe_allow_html=True)
                 with rc2:
-                    if st.button("✅ Approve", key=f"approve_{rid}", use_container_width=True):
+                    if st.button("✅ Approve", key=f"approve_{rid}", use_container_width=True, disabled=not _is_admin()):
                         update_review_status(rid, "APPROVED")
                         st.rerun()
                 with rc3:
-                    if st.button("❌ Reject", key=f"reject_{rid}", use_container_width=True):
+                    if st.button("❌ Reject", key=f"reject_{rid}", use_container_width=True, disabled=not _is_admin()):
                         update_review_status(rid, "REJECTED")
                         st.rerun()
             st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
@@ -618,9 +626,9 @@ with col_right:
                     <div class="test-result-approved">
                         <div class="result-status-label" style="color:#3fb950">✅ APPROVED</div>
                         <div class="result-content">Request ID: {data.get("request_id","—")}</div>
-                        <div class="result-content" style="color:#8b949e">{data.get("explanation", "")}</div>
+                        <div class="result-content" style="color:#8b949e">{html.escape(str(data.get("explanation", "")))}</div>
                         {'<div class="result-content">PII Scrubbed: ' + ', '.join(pii) + '</div>' if pii else ''}
-                        <div class="result-content" style="margin-top:6px;color:#dae3ee">{data.get("llm_response","—")}</div>
+                        <div class="result-content" style="margin-top:6px;color:#dae3ee">{html.escape(str(data.get("llm_response","—")))}</div>
                     </div>
                     """, unsafe_allow_html=True)
                 elif resp.status_code == 403:
@@ -635,7 +643,7 @@ with col_right:
                     st.markdown(f"""
                     <div class="test-result-blocked" style="border-color:{color}">
                         <div class="result-status-label" style="color:{color}">{status_label}</div>
-                        <div class="result-content">{detail}</div>
+                        <div class="result-content">{html.escape(str(detail))}</div>
                     </div>
                     """, unsafe_allow_html=True)
                 elif resp.status_code == 503:
