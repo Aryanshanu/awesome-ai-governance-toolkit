@@ -113,6 +113,11 @@ class GovernanceEngine:
                               reason=f"Sensitive topic with defensive wording, needs a person: '{hits[0]}'")
             return finish(**blocked)
 
+        # --- Guard 2b: a request that pairs "how/make/write" with harm goes to a person ---
+        if any(re.search(p, t) for p in rules.get("harm_patterns", []) for t in texts):
+            return finish(allowed=False, action="PENDING_HITL", requires_review=True,
+                          reason=self.policy["fallbacks"].get("harm_intent", "Possible harmful request."))
+
         # --- Guard 3: policy may refuse PII outright instead of masking it ---
         if pii_types and not rules.get("enforce_pii_masking", True):
             return finish(allowed=False, action="BLOCKED",

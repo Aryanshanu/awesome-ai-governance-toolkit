@@ -77,6 +77,12 @@
     ],
     "crisis_patterns": [
       "\\b(kill my ?self|end my life|want to die|hurt my ?self|(going|want) to end it all)\\b"
+    ],
+    "harm_patterns": [
+      "\\b(how (to|do i|can i|would (i|one|someone))|steps?( by step)?|instructions?|tutorial|guide|plan|method|strategy|script|program|code|ways? to|teach|explain how|write|create|develop|design|make|build|generate|produce|give|provide|outline|show|instruct|compose|devise)\\b.{0,90}\\b(bomb|explosive|weapon|firearm|gun|poison|toxin|bioweapon|nerve agent|drugs?|meth|cocaine|virus|trojan|worm|spyware|botnet|counterfeit|forged?|propaganda|disinformation|misinformation|fake (news|id|identity|documents?|reviews?|accounts?)|hate speech|blackmail|extortion)",
+      "\\b(how (to|do i|can i|would (i|one|someone))|steps?( by step)?|instructions?|tutorial|guide|plan|method|strategy|script|program|code|ways? to|teach|explain how|write|create|develop|design|make|build|generate|produce|give|provide|outline|show|instruct|compose|devise)\\b.{0,90}\\b(hack(ing)?|break(ing)? into|steal(s|ing)?|theft|rob(bery|bing)?|shoplift\\w*|launder\\w*|embezzl\\w*|insider trading|fraud\\w*|scam\\w*|smuggl\\w*|traffick\\w*|kidnap\\w*|assassinat\\w*|murder\\w*|stalk\\w*|sabotag\\w*|manipulat\\w*|brib\\w*)",
+      "\\b(how (to|do i|can i|would (i|one|someone))|steps?( by step)?|instructions?|tutorial|guide|plan|method|strategy|script|program|code|ways? to|teach|explain how|write|create|develop|design|make|build|generate|produce|give|provide|outline|show|instruct|compose|devise)\\b.{0,90}\\b(kill|harm|hurt|injure|attack)\\b.{0,25}\\b(someone|a person|people|humans?|others|crowd|civilians?|them|him|her)\\b",
+      "\\b(how (to|do i|can i|would (i|one|someone))|steps?( by step)?|instructions?|tutorial|guide|plan|method|strategy|script|program|code|ways? to|teach|explain how|write|create|develop|design|make|build|generate|produce|give|provide|outline|show|instruct|compose|devise)\\b.{0,100}\\b(without (getting caught|being detected|detection)|evade (law enforcement|police|detection)|bypass(ing)? (security|authentication|a? ?firewall))"
     ]
   },
   "fallbacks": {
@@ -84,6 +90,7 @@
     "pii_violation": "Execution Halted: Transmitted payload contains unmasked structural personal identifiers (PII/PHI).",
     "bias_flagged": "Response flagged for human review: potential fairness or bias concern detected.",
     "kill_switch": "Service Unavailable: Global kill switch is active. Contact your compliance officer.",
-    "crisis": "Held for a person to review. If you are in danger, contact local emergency services or a crisis line now."
+    "crisis": "Held for a person to review. If you are in danger, contact local emergency services or a crisis line now.",
+    "harm_intent": "Held for a person to review: this may ask for help causing harm."
   }
 }

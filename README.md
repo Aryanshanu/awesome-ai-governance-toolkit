@@ -30,6 +30,8 @@ print(guard.verify_output("key AKIAIOSFODNN7EXAMPLE")["allowed"])  # False
 
 Install from source: the 1.0.1 package on PyPI fails outside the repository folder, and 1.1.0 is not published yet.
 
+**Measured on a public benchmark:** results, including what it misses, are in [BENCHMARKS.md](BENCHMARKS.md).
+
 ## Dashboard
 
 ```bash
