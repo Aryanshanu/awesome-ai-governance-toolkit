@@ -34,6 +34,9 @@ class VerificationResult:
     pii_detected: list[str] = field(default_factory=list)
     flagged_for_review: bool = False
     review_reason: str | None = None
+    # For a held request: pass as X-Release-Token to /v1/reviews/{id}/release
+    # once a reviewer approves it. Never logged or stored in clear.
+    release_token: str | None = field(default=None, repr=False)
 
     @property
     def allowed(self) -> bool:
@@ -99,8 +102,9 @@ class Sentinel:
         status = "APPROVED" if decision["allowed"] else "BLOCKED"
         review_status = "PENDING_REVIEW" if decision.get("requires_review") else "CLOSED"
 
+        release_token = None
         if self._persist:
-            log_transaction(
+            release_token = log_transaction(
                 request_id=decision["request_id"],
                 tenant_id=decision["tenant_id"],
                 action=decision["action"],
@@ -118,6 +122,7 @@ class Sentinel:
             pii_detected=decision.get("pii_detected", []),
             flagged_for_review=decision.get("requires_review", False),
             review_reason=decision.get("review_reason"),
+            release_token=release_token,
         )
 
     def verify_output(self, llm_response: str) -> dict:

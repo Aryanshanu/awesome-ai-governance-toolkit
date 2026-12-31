@@ -15,14 +15,20 @@ request, leaving a LEDGER_REPAIR row in the chain. Nothing is repaired on its ow
 import hashlib
 import hmac
 import json
+import logging
 import os
+import secrets
 import shutil
 import sqlite3
+import time
 import uuid
 from datetime import datetime, timezone
 
 DB_PATH = "ledger.db"
 GENESIS = "0" * 32
+RELEASE_TOKEN_TTL_SECONDS = 24 * 3600     # override with GOVERNANCE_RELEASE_TOKEN_TTL
+
+log = logging.getLogger("governance.release")
 
 _COLUMNS = ("created_at", "request_id", "tenant_id", "action_taken",
             "rule_violated", "initial_status", "prompt_masked", "previous_hash")
@@ -99,6 +105,17 @@ def init_db() -> None:
                 current_hash   TEXT
             )
         """)
+        # Release tokens live outside the chain: only a hash is kept, and the
+        # "used" mark is backed by the chained RELEASED row.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS release_tokens (
+                request_id      TEXT PRIMARY KEY,
+                token_hash      TEXT NOT NULL,
+                expires_at      REAL NOT NULL,
+                used_at         TEXT,
+                failed_attempts INTEGER NOT NULL DEFAULT 0
+            )
+        """)
     finally:
         conn.close()
 
@@ -148,11 +165,37 @@ def _locked(work):
         conn.close()
 
 
+def _token_hash(token: str) -> str:
+    # Tokens carry 256 random bits, so a fast hash is enough to keep the stored
+    # value useless to someone who reads the database.
+    return hashlib.sha256(token.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _token_ttl() -> float:
+    try:
+        ttl = float(os.environ.get("GOVERNANCE_RELEASE_TOKEN_TTL", RELEASE_TOKEN_TTL_SECONDS))
+    except ValueError:
+        ttl = RELEASE_TOKEN_TTL_SECONDS
+    return ttl if ttl > 0 else RELEASE_TOKEN_TTL_SECONDS
+
+
 def log_transaction(request_id: str, tenant_id: str, action: str,
                     violation: str | None, review_status: str = "CLOSED",
-                    prompt_masked: str | None = None) -> None:
-    _locked(lambda c: _append(c, request_id, tenant_id, action, violation,
-                              review_status, prompt_masked))
+                    prompt_masked: str | None = None) -> str | None:
+    """
+    Append one row. For a row held for review, returns a release token that
+    only this caller sees; the database keeps its SHA-256 hash. Else None.
+    """
+    token = secrets.token_urlsafe(32) if review_status == "PENDING_REVIEW" else None
+
+    def work(conn):
+        _append(conn, request_id, tenant_id, action, violation, review_status, prompt_masked)
+        if token:
+            conn.execute(
+                "INSERT INTO release_tokens (request_id, token_hash, expires_at) VALUES (?,?,?)",
+                (request_id, _token_hash(token), time.time() + _token_ttl()))
+    _locked(work)
+    return token
 
 
 def verify_chain_integrity() -> tuple[bool, int]:
@@ -345,16 +388,59 @@ def update_review_status(request_id: str, new_status: str) -> bool:
     return _locked(work)
 
 
-def claim_release(request_id: str) -> str | None:
-    """Release an approved prompt exactly once. Returns the masked prompt or None."""
+# Outcomes of claim_release
+RELEASED_OK, DENIED, EXPIRED, NOT_APPROVED, ALREADY_RELEASED = (
+    "RELEASED", "DENIED", "EXPIRED", "NOT_APPROVED", "ALREADY_RELEASED")
+_DUMMY_HASH = hashlib.sha256(b"no such request").hexdigest()
+
+
+def _safe_id(request_id: str) -> str:
+    return repr(request_id[:80])
+
+
+def claim_release(request_id: str, token: str | None) -> tuple[str, str | None]:
+    """
+    Release an approved prompt exactly once, to the holder of its release token.
+    Returns (outcome, masked prompt or None). The token is checked before the
+    review state, so someone without it learns nothing about the request.
+    """
+    given = _token_hash(token or "")
+
     def work(conn):
         row = conn.execute(
             "SELECT tenant_id, review_status, prompt_masked FROM compliance_log "
-            "WHERE request_id = ?", (request_id,)).fetchone()
+            "WHERE request_id = ? AND initial_status = 'PENDING_REVIEW'",
+            (request_id,)).fetchone()
+        tok = conn.execute(
+            "SELECT token_hash, expires_at, used_at FROM release_tokens WHERE request_id = ?",
+            (request_id,)).fetchone() if row else None
+        # Compare even when there is nothing to compare with, in constant time.
+        matches = hmac.compare_digest(given, tok[0] if tok else _DUMMY_HASH)
+        if not (row and tok and token and matches):
+            if tok:
+                conn.execute("UPDATE release_tokens SET failed_attempts = failed_attempts + 1 "
+                             "WHERE request_id = ?", (request_id,))
+                why = "missing release token" if not token else "wrong release token"
+                _append(conn, f"{request_id}:release-denied:{uuid.uuid4()}", row[0],
+                        "RELEASE_DENIED", why, "CLOSED", None)
+            else:
+                why = "unknown request or no release token issued"
+            log.warning("release denied for %s: %s", _safe_id(request_id), why)
+            return DENIED, None
+        if tok[1] < time.time():
+            _append(conn, f"{request_id}:release-denied:{uuid.uuid4()}", row[0],
+                    "RELEASE_DENIED", "expired release token", "CLOSED", None)
+            log.warning("release denied for %s: expired release token", _safe_id(request_id))
+            return EXPIRED, None
         done = conn.execute("SELECT 1 FROM compliance_log WHERE request_id = ?",
                             (f"{request_id}:release",)).fetchone()
-        if not row or row[1] != "APPROVED" or done:
-            return None
+        if tok[2] or done:
+            log.warning("release replay for %s", _safe_id(request_id))
+            return ALREADY_RELEASED, None
+        if row[1] != "APPROVED":
+            return NOT_APPROVED, None
+        conn.execute("UPDATE release_tokens SET used_at = ? WHERE request_id = ?",
+                     (datetime.now(timezone.utc).isoformat(), request_id))
         _append(conn, f"{request_id}:release", row[0], "RELEASED", None, "CLOSED", None)
-        return row[2]
+        return RELEASED_OK, row[2]
     return _locked(work)

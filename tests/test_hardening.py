@@ -117,6 +117,7 @@ def test_review_approve_and_release_once(switch, isolated_db, monkeypatch):
     client = TestClient(app)
     r = client.post("/v1/intercept", json={"prompt": "medical advice for a@b.com"})
     rid = r.headers["X-Request-ID"]
+    mine = {"X-Release-Token": r.headers["X-Release-Token"]}
     assert r.status_code == 403
     monkeypatch.delenv("GOVERNANCE_ADMIN_TOKEN", raising=False)
     assert client.get("/v1/reviews").status_code == 503
@@ -125,9 +126,10 @@ def test_review_approve_and_release_once(switch, isolated_db, monkeypatch):
     admin = {"X-Admin-Token": "tok"}
     [item] = client.get("/v1/reviews", headers=admin).json()
     assert "<EMAIL>" in item["prompt"] and "a@b.com" not in json.dumps(item)
-    assert client.post(f"/v1/reviews/{rid}/release").status_code == 409
+    assert client.post(f"/v1/reviews/{rid}/release", headers=mine).status_code == 409
     assert client.post(f"/v1/reviews/{rid}", json={"approve": True}, headers=admin).status_code == 200
     assert client.post(f"/v1/reviews/{rid}", json={"approve": False}, headers=admin).status_code == 409
-    assert client.post(f"/v1/reviews/{rid}/release").status_code == 200
-    assert client.post(f"/v1/reviews/{rid}/release").status_code == 409
+    assert client.post(f"/v1/reviews/{rid}/release").status_code == 401
+    assert client.post(f"/v1/reviews/{rid}/release", headers=mine).status_code == 200
+    assert client.post(f"/v1/reviews/{rid}/release", headers=mine).status_code == 409
     assert db.verify_chain_integrity()[0]

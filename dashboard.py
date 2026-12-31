@@ -370,7 +370,11 @@ def _read_state() -> dict:
 def _is_admin() -> bool:
     expected = os.environ.get("DASHBOARD_PASSWORD")
     given = st.session_state.get("admin_password", "")
-    return bool(expected) and hmac.compare_digest(given.encode(), expected.encode())
+    if not expected or not given:
+        return False
+    # Hash first so a length mismatch does not return early.
+    return hmac.compare_digest(hashlib.sha256(given.encode()).digest(),
+                               hashlib.sha256(expected.encode()).digest())
 
 
 def _check_in_process(prompt: str) -> tuple[int, dict]:
@@ -409,7 +413,7 @@ def _ledger_counts() -> tuple[int, int, int, int]:
     try:
         conn = sqlite3.connect("ledger.db")
         # Review decisions and releases are ledger events, not new requests.
-        total   = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken NOT LIKE 'REVIEW!_%' ESCAPE '!' AND action_taken NOT IN ('RELEASED', 'LEDGER_REPAIR')").fetchone()[0]
+        total   = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken NOT LIKE 'REVIEW!_%' ESCAPE '!' AND action_taken NOT IN ('RELEASED', 'RELEASE_DENIED', 'LEDGER_REPAIR')").fetchone()[0]
         held    = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken='PENDING_HITL'").fetchone()[0]
         blocked = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken='BLOCKED'").fetchone()[0]
         pending = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE review_status='PENDING_REVIEW'").fetchone()[0]
@@ -616,11 +620,11 @@ with col_right:
                     if _is_admin() and row.get("prompt_masked"):
                         st.text(row["prompt_masked"])
                 with rc2:
-                    if st.button("✅ Approve", key=f"approve_{rid}", use_container_width=True, disabled=not _is_admin()):
+                    if st.button("✅ Approve", key=f"approve_{rid}", use_container_width=True, disabled=not _is_admin()) and _is_admin():
                         update_review_status(rid, "APPROVED")
                         st.rerun()
                 with rc3:
-                    if st.button("❌ Reject", key=f"reject_{rid}", use_container_width=True, disabled=not _is_admin()):
+                    if st.button("❌ Reject", key=f"reject_{rid}", use_container_width=True, disabled=not _is_admin()) and _is_admin():
                         update_review_status(rid, "REJECTED")
                         st.rerun()
             st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)

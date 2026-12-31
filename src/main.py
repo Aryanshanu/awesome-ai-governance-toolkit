@@ -1,3 +1,4 @@
+import hashlib
 import hmac
 import os
 import uuid
@@ -8,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from src.engine import GovernanceEngine
 from src import killswitch
+from src import database
 from src.database import (claim_release, init_db, log_transaction, pending_reviews,
                           update_review_status)
 
@@ -40,11 +42,18 @@ def _kill_switch_active() -> bool:
     return killswitch.is_active()
 
 
+def _same_secret(given: str, expected: str) -> bool:
+    # Hash both sides first: compare_digest returns early on a length mismatch,
+    # which would leak the length of the expected token.
+    return hmac.compare_digest(hashlib.sha256(given.encode("utf-8", "surrogatepass")).digest(),
+                               hashlib.sha256(expected.encode("utf-8", "surrogatepass")).digest())
+
+
 def _require_admin(x_admin_token: str = Header(default="")) -> None:
-    expected = os.environ.get("GOVERNANCE_ADMIN_TOKEN")
-    if not expected:
+    expected = os.environ.get("GOVERNANCE_ADMIN_TOKEN", "")
+    if not expected.strip():
         raise HTTPException(503, "Reviews are disabled: set GOVERNANCE_ADMIN_TOKEN.")
-    if not hmac.compare_digest(x_admin_token.encode(), expected.encode()):
+    if not x_admin_token or not _same_secret(x_admin_token, expected):
         raise HTTPException(401, "Bad or missing X-Admin-Token.")
 
 
@@ -88,7 +97,7 @@ def intercept_gateway(payload: PromptPayload) -> dict:
 
     review_status = "PENDING_REVIEW" if decision.get("requires_review") else "CLOSED"
 
-    log_transaction(
+    release_token = log_transaction(
         request_id=decision["request_id"],
         tenant_id=decision["tenant_id"],
         action=decision["action"],
@@ -98,10 +107,15 @@ def intercept_gateway(payload: PromptPayload) -> dict:
     )
 
     if not decision["allowed"]:
+        headers = {"X-Request-ID": decision["request_id"]}
+        if release_token:
+            # Only this caller ever sees the token; the ledger keeps its hash.
+            headers["X-Release-Token"] = release_token
+            headers["Cache-Control"] = "no-store"
         raise HTTPException(
             status_code=403,
             detail=f'{decision.get("explanation", decision["reason"])} Request ID: {decision["request_id"]}',
-            headers={"X-Request-ID": decision["request_id"]},
+            headers=headers,
         )
 
     # --- Forward anonymized prompt to mock LLM ---
@@ -140,12 +154,12 @@ class Decision(BaseModel):
 
 
 @app.get("/v1/reviews", dependencies=[Depends(_require_admin)])
-async def list_reviews() -> list[dict]:
+def list_reviews() -> list[dict]:
     return pending_reviews()
 
 
 @app.post("/v1/reviews/{request_id}", dependencies=[Depends(_require_admin)])
-async def decide_review(request_id: str, decision: Decision) -> dict:
+def decide_review(request_id: str, decision: Decision) -> dict:
     status = "APPROVED" if decision.approve else "REJECTED"
     if not update_review_status(request_id, status):
         raise HTTPException(409, "Nothing is pending under that ID.")
@@ -153,11 +167,18 @@ async def decide_review(request_id: str, decision: Decision) -> dict:
 
 
 @app.post("/v1/reviews/{request_id}/release")
-async def release(request_id: str) -> dict:
+def release(request_id: str, x_release_token: str = Header(default="")) -> dict:
+    """Release an approved prompt once, to the caller holding its X-Release-Token."""
     if _kill_switch_active():
         raise HTTPException(503, "Service Unavailable: Global kill switch is active.")
-    prompt = claim_release(request_id)
-    if prompt is None:
+    outcome, prompt = claim_release(request_id, x_release_token)
+    if outcome in (database.DENIED, database.EXPIRED):
+        # One answer for unknown IDs, missing and wrong tokens; expiry is only
+        # reported to someone who already holds the right token.
+        detail = ("Release token expired." if outcome == database.EXPIRED
+                  else "Bad or missing X-Release-Token.")
+        raise HTTPException(401, detail)
+    if outcome != database.RELEASED_OK:
         raise HTTPException(409, "Not approved, or already released.")
     response = f"[MOCK LLM] Governance-verified response for: '{prompt[:60]}...'"
     check = engine.verify_output(response)
