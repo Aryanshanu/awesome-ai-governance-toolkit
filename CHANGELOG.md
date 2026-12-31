@@ -7,6 +7,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
+## [1.1.0] - unreleased
+### Changed
+- Audit ledger rewritten: linked rows, head file, optional HMAC, safe across processes. An old ledger is kept as `compliance_log_v1`.
+- Filters undo common disguises; more PII and secret types; output check covers secrets.
+- One kill switch for API, SDK and dashboard, failing closed.
+- Human review API with one-time release; dashboard controls need a password.
+- Demo rows only with `GOVERNANCE_DEMO=1`; packaging paths fixed; unused `config/policy.json` removed.
+
 ## [1.0.0] — 2026-05-15
 
 ### Added
