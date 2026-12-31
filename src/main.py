@@ -73,7 +73,7 @@ async def mock_llm(prompt: str) -> dict:
 # Main intercept gateway
 # ---------------------------------------------------------------------------
 @app.post("/v1/intercept")
-async def intercept_gateway(payload: PromptPayload) -> dict:
+def intercept_gateway(payload: PromptPayload) -> dict:
     # Kill-switch check: the refusal is logged, the prompt is not read
     if _kill_switch_active():
         log_transaction(str(uuid.uuid4()), engine.policy["policy_metadata"]["tenant_id"],
@@ -171,10 +171,11 @@ async def release(request_id: str) -> dict:
 # ---------------------------------------------------------------------------
 @app.get("/health")
 async def health() -> dict:
-    from src.database import verify_chain_integrity
+    from src.database import recorded_repairs, verify_chain_integrity
     intact, broken_at = verify_chain_integrity()
     return {
         "status": "ok",
         "kill_switch": _kill_switch_active(),
         "ledger_integrity": "VERIFIED" if intact else f"BROKEN at row {broken_at}",
+        "ledger_repairs": len(recorded_repairs()),
     }

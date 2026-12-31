@@ -57,15 +57,19 @@ class Sentinel:
     persist_audit : bool
         Write every verification result to the cryptographic audit ledger.
         Defaults to True.
+    classifier : callable, optional
+        Takes the masked prompt, returns "allow", "review" or "block".
+        See ``src/classifier.py``.
     """
 
     def __init__(
         self,
         policy: str = "global_baseline",
         persist_audit: bool = True,
+        classifier=None,
     ) -> None:
         policy_path = _POLICY_ALIASES.get(policy, policy)
-        self._engine = GovernanceEngine(policy_path=policy_path)
+        self._engine = GovernanceEngine(policy_path=policy_path, classifier=classifier)
         self._persist = persist_audit
         if persist_audit:
             init_db()

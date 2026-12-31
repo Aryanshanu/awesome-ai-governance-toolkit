@@ -1,0 +1,25 @@
+# Keep history, old code, local data and secrets out of the image.
+.git
+.github
+_backup
+tests
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.venv
+venv
+env
+chroma_db
+**/*.db
+**/*.db-*
+**/*.db.head*
+**/*.sqlite3
+**/.env
+**/.env.*
+.streamlit/secrets.toml
+**/*.pem
+**/*.key
+config/state.json
+dist
+build
+*.egg-info

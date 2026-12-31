@@ -83,6 +83,46 @@ curl -X POST -H "X-Admin-Token: $GOVERNANCE_ADMIN_TOKEN" -H "Content-Type: appli
 curl -X POST localhost:8000/v1/reviews/<id>/release     # works once
 ```
 
+## Add a safety classifier (optional)
+
+Keyword rules miss most unfamiliar wording. You can add a model or a moderation service that runs after them. It is off by default and needs no extra packages.
+
+```bash
+export GOVERNANCE_CLASSIFIER=https://your-host/classify   # or package.module:function
+export GOVERNANCE_CLASSIFIER_TOKEN=...                    # optional bearer token, URL only
+export GOVERNANCE_CLASSIFIER_TIMEOUT=5                    # seconds
+```
+
+The service receives `{"text": "..."}` and answers `{"verdict": "allow" | "review" | "block"}`. A function takes the text and returns one of those three strings. In code: `Sentinel(classifier=fn)`.
+
+- It sees the prompt after PII and secrets are masked. Use `https` for a remote service.
+- It can only tighten: what the rules stop stays stopped.
+- An error, timeout or any other answer holds the prompt for a person.
+- A setting that cannot be loaded stops startup instead of running without the classifier.
+- It checks prompts, not the model's output.
+
+**It has not been tested with a real safety model**, so there is no score for it. See `src/classifier.py`.
+
+## Repair the ledger after a crash
+
+```bash
+ai-governance-ledger verify       # or: python -m ai_governance_toolkit.ledger verify
+ai-governance-ledger repair --by "your name" --reason "power cut" [--accept-lost-row]
+```
+
+`verify` changes nothing. It reports `INTACT`, `HEAD_BEHIND` (the head file lags; no row is missing), `LOST_ROW` (the head names a row that is not there) or `TAMPERED`. Run it with the same `LEDGER_HMAC_KEY` as the service.
+
+`repair` is never automatic and refuses `TAMPERED`. It keeps a copy of the old head and adds a `LEDGER_REPAIR` row to the chain, which `verify`, the dashboard and `/health` go on reporting. A `LOST_ROW` can also come from someone removing or replacing the last recorded row, so check that before you accept it.
+
+## Run in a container
+
+```bash
+docker build -t ai-governance .
+docker run -p 8000:8000 -p 8501:8501 -v governance-data:/data ai-governance
+```
+
+The service runs as an unprivileged user (uid 10001) and writes only to `/data` and its home folder. A host folder mounted on `/data` must be writable by that uid. The image was not built in the latest round of changes; its file layout was checked outside Docker.
+
 ## Policy is a file
 
 Edit [`config/policies/tenant_global_baseline.json`](config/policies/tenant_global_baseline.json): forbidden terms and patterns, topics that need a person, and the messages shown.
@@ -107,7 +147,7 @@ These are separate projects that cover different points. They are not yet wired 
 
 ## Limits
 
-- A crash in the middle of a ledger write can leave the ledger reported as broken until someone checks it.
+- A crash in the middle of a ledger write leaves the ledger reported as broken until someone repairs it, and repair cannot tell a lost write from a removed last row.
 - Not independently audited. It does not by itself make you compliant with the EU AI Act or any other law.
 - Filters are keyword and regex rules. They can be worded around, and they do not find names or addresses.
 - The API's LLM is a mock. To protect a real model, call `verify` before it and `verify_output` after it.

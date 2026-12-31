@@ -6,12 +6,15 @@ Evaluation order per request:
   2. Semantic safety score        → BLOCKED if score < threshold
   3. Bidirectional PII scan       → anonymize input, hard-block if output contains PII
   4. Bias lexicon scan            → PASSED but flagged PENDING_REVIEW
+  5. Optional safety classifier   → may hold or block what the rules let through
 """
 import difflib
 import json
 import re
 import uuid
 from pathlib import Path
+from src import classifier as safety_classifier
+from src import killswitch
 from src.interceptor import scan_and_anonymize, output_contains_pii
 from src.normalize import contains_term, variants
 
@@ -28,7 +31,9 @@ class GovernanceEngine:
         self,
         policy_path: str = "config/policies/tenant_global_baseline.json",
         bias_lexicon_path: str = "config/bias_lexicon.json",
+        classifier=None,
     ) -> None:
+        self._classifier = classifier if classifier is not None else safety_classifier.from_env()
         with open(_resolve(policy_path), "r", encoding="utf-8") as f:
             self.policy = json.load(f)
 
@@ -114,7 +119,15 @@ class GovernanceEngine:
             return finish(**blocked)
 
         # --- Guard 2b: a request that pairs "how/make/write" with harm goes to a person ---
-        if any(re.search(p, t) for p in rules.get("harm_patterns", []) for t in texts):
+        # "how to prevent fraud" asks for protection: set that phrase aside, unless
+        # the prompt also talks about not being caught.
+        harm_texts = texts
+        exempt, void = rules.get("harm_exemption"), rules.get("harm_exemption_void")
+        if exempt and not (void and any(re.search(void, t) for t in texts)):
+            # Only the named harm word goes; what is being protected stays in view.
+            harm_texts = tuple(re.sub(exempt, lambda m: m.string[m.start():m.start("noun")], t)
+                               for t in texts)
+        if any(re.search(p, t) for p in rules.get("harm_patterns", []) for t in harm_texts):
             return finish(allowed=False, action="PENDING_HITL", requires_review=True,
                           reason=self.policy["fallbacks"].get("harm_intent", "Possible harmful request."))
 
@@ -143,6 +156,25 @@ class GovernanceEngine:
                 "requires_review": True,
                 "review_reason": fairness["reason"]
             })
+
+        # --- Guard 6: optional classifier, sees only the masked text ---
+        if self._classifier is not None:
+            verdict, failure = safety_classifier.judge(self._classifier, clean_prompt)
+            fallbacks = self.policy["fallbacks"]
+            if verdict == safety_classifier.BLOCK:
+                return finish(allowed=False, action="BLOCKED", requires_review=False,
+                              review_reason=None,
+                              reason=fallbacks.get("classifier_block", "Blocked by the safety classifier."))
+            if verdict != safety_classifier.ALLOW:
+                reason = fallbacks.get("classifier_review",
+                                       "Held for a person to review: flagged by the safety classifier.")
+                if failure:
+                    reason = f"Held for a person to review: the safety classifier failed ({failure})."
+                return finish(allowed=False, action="PENDING_HITL", requires_review=True,
+                              reason=reason)
+            if killswitch.is_active():      # switched on while the classifier was thinking
+                return finish(allowed=False, action="BLOCKED", requires_review=False,
+                              review_reason=None, reason=fallbacks["kill_switch"])
 
         decision["explanation"] = generate_explanation(decision)
         return decision

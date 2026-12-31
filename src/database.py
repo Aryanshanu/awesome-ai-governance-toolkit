@@ -7,12 +7,18 @@ detected. Set LEDGER_HMAC_KEY so that someone who can write the database but
 does not hold the key cannot recompute the chain. Without the key this only
 catches careless tampering. Keep a copy of the head somewhere else to catch a
 restore of an older database and head together.
+
+A crash in the middle of a write can leave the head and the rows disagreeing.
+`diagnose` says how, and `repair` fixes only the cases a crash could cause, on
+request, leaving a LEDGER_REPAIR row in the chain. Nothing is repaired on its own.
 """
 import hashlib
 import hmac
 import json
 import os
+import shutil
 import sqlite3
+import uuid
 from datetime import datetime, timezone
 
 DB_PATH = "ledger.db"
@@ -41,14 +47,20 @@ def _digest(payload: str) -> str:
 
 def _row_hash(values) -> str:
     # JSON keeps field boundaries, so "ab"+"c" and "a"+"bc" cannot collide.
-    return _digest(json.dumps(list(values), ensure_ascii=False, separators=(",", ":")))
+    # default=repr: a value swapped for a blob must fail the check, not crash it.
+    return _digest(json.dumps(list(values), ensure_ascii=False, separators=(",", ":"), default=repr))
 
 
-def _write_head(count: int, last_hash: str) -> None:
-    body = {"count": count, "hash": last_hash, "mac": _digest(f"{count}:{last_hash}")}
+def _write_head(count: int, last_hash: str, previous: str) -> None:
+    # "previous" lets repair prove that every row before the last one is unchanged.
+    body = {"count": count, "hash": last_hash, "mac": _digest(f"{count}:{last_hash}"),
+            "previous": previous,
+            "previous_mac": _digest(f"previous:{count}:{last_hash}:{previous}")}
     tmp = _head_path() + ".tmp"
     with open(tmp, "w") as f:
         json.dump(body, f)
+        f.flush()
+        os.fsync(f.fileno())    # or a power cut can leave an empty head
     os.replace(tmp, _head_path())
 
 
@@ -116,7 +128,8 @@ def _append(conn, request_id, tenant_id, action, violation, status, prompt_maske
         f"INSERT INTO compliance_log ({','.join(_COLUMNS)}, review_status, current_hash) "
         "VALUES (?,?,?,?,?,?,?,?,?,?)", (*values, status, current))
     if consistent:
-        _write_head(count + 1, current)
+        _write_head(count + 1, current, previous)
+    return current
 
 
 def _locked(work):
@@ -148,7 +161,8 @@ def verify_chain_integrity() -> tuple[bool, int]:
     return _locked(_verify)
 
 
-def _verify(conn) -> tuple[bool, int]:
+def _check_rows(conn) -> tuple[list, int]:
+    """Return (rows, first_broken_row_number); the number is -1 if the rows agree."""
     rows = conn.execute(
         f"SELECT {','.join(_COLUMNS)}, current_hash, review_status "
         "FROM compliance_log ORDER BY id").fetchall()
@@ -157,9 +171,9 @@ def _verify(conn) -> tuple[bool, int]:
     for number, row in enumerate(rows, 1):
         values, current = row[:8], row[8]
         if values[7] != previous or _row_hash(values) != current:
-            return False, number
+            return rows, number
         previous = current
-        request_id, action = values[1], values[3]
+        request_id, action = str(values[1]), str(values[3])
         if action.startswith("REVIEW_"):
             status_from_events[request_id.split(":")[0]] = action.removeprefix("REVIEW_")
 
@@ -167,9 +181,126 @@ def _verify(conn) -> tuple[bool, int]:
     for number, row in enumerate(rows, 1):
         expected = status_from_events.get(row[1], row[5])
         if row[9] != expected:
-            return False, number
+            return rows, number
+    return rows, -1
 
-    return (True, -1) if _head_matches(len(rows), previous) else (False, len(rows) + 1)
+
+def _verify(conn) -> tuple[bool, int]:
+    rows, broken = _check_rows(conn)
+    if broken != -1:
+        return False, broken
+    last = rows[-1][8] if rows else GENESIS
+    return (True, -1) if _head_matches(len(rows), last) else (False, len(rows) + 1)
+
+
+# ---------------------------------------------------------------------------
+# Diagnosis and explicit repair
+# ---------------------------------------------------------------------------
+INTACT, HEAD_BEHIND, LOST_ROW, TAMPERED = "INTACT", "HEAD_BEHIND", "LOST_ROW", "TAMPERED"
+
+
+class RepairRefused(Exception):
+    pass
+
+
+def _read_head() -> dict | None:
+    """The head file if it is well formed and its MAC is right, else None."""
+    try:
+        with open(_head_path()) as f:
+            head = json.load(f)
+        count, last = head["count"], head["hash"]
+        if type(count) is int and hmac.compare_digest(head["mac"], _digest(f"{count}:{last}")):
+            return head
+    except Exception:
+        pass
+    return None
+
+
+def _numbering_is_unbroken(conn) -> bool:
+    """A rolled-back write uses up no row number; a deleted row leaves one missing."""
+    ids = [r[0] for r in conn.execute("SELECT id FROM compliance_log ORDER BY id")]
+    used = conn.execute(
+        "SELECT seq FROM sqlite_sequence WHERE name = 'compliance_log'").fetchone()
+    return ids == list(range(1, len(ids) + 1)) and (used[0] if used else 0) == len(ids)
+
+
+def _earlier_rows_match(head: dict, rows: list) -> bool:
+    """Are the rows before the head's last one exactly those it was sealed over?"""
+    count, previous = head["count"], head.get("previous")
+    if not 0 < count <= len(rows) + 1 or previous is None:
+        return False
+    signed = _digest(f"previous:{count}:{head['hash']}:{previous}")
+    return (hmac.compare_digest(str(head.get("previous_mac")), signed)
+            and previous == (rows[count - 2][8] if count > 1 else GENESIS))
+
+
+def _diagnose(conn) -> tuple[str, str, dict | None, list]:
+    rows, broken = _check_rows(conn)
+    if broken != -1:
+        return TAMPERED, f"row {broken} was altered, inserted, removed or reordered", None, rows
+    n = len(rows)
+    last = rows[-1][8] if rows else GENESIS
+    if _head_matches(n, last):
+        return INTACT, f"{n} rows, head agrees", _read_head(), rows
+    head = _read_head()
+    if head is None:
+        return TAMPERED, "the head file is missing, unreadable or not signed with this key", None, rows
+    count = head["count"]
+    if not _numbering_is_unbroken(conn):
+        return TAMPERED, "row numbers show that rows were deleted", head, rows
+    at_count = GENESIS if count == 0 else (rows[count - 1][8] if 0 < count <= n else None)
+    if count < n and at_count == head["hash"]:
+        return HEAD_BEHIND, (f"the head is {n - count} row(s) behind; every row it "
+                             "recorded is present"), head, rows
+    if _earlier_rows_match(head, rows):
+        return LOST_ROW, (f"the head records a row {count} that is not in the ledger. A crash "
+                          "during a write does this; so can removing or replacing that row"), head, rows
+    return TAMPERED, ("the rows do not match what the head was sealed over, or the head is too "
+                      "old to show it"), head, rows
+
+
+def diagnose() -> tuple[str, str]:
+    """Return (INTACT | HEAD_BEHIND | LOST_ROW | TAMPERED, explanation). Changes nothing."""
+    return _locked(lambda c: _diagnose(c)[:2])
+
+
+def repair(by: str, reason: str, accept_lost_row: bool = False) -> str:
+    """
+    Re-seal the head after a crash and record that in the chain. Raises
+    RepairRefused for anything a crash cannot explain. Returns the diagnosis.
+    """
+    if not by.strip() or not reason.strip():
+        raise RepairRefused("Say who is repairing and why.")
+
+    def work(conn):
+        state, detail, head, rows = _diagnose(conn)
+        if state == INTACT:
+            return state
+        if state == TAMPERED:
+            raise RepairRefused(f"Not repairable: {detail}. Keep the files as evidence.")
+        if state == LOST_ROW and not accept_lost_row:
+            raise RepairRefused(f"{detail}. Accept the lost row explicitly to continue.")
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        shutil.copyfile(_head_path(), f"{_head_path()}.before-repair-{stamp}")
+        record = json.dumps({"diagnosis": state, "by": by, "reason": reason,
+                             "rows_before": len(rows), "head_count": head["count"],
+                             "head_hash": head["hash"]})
+        current = _append(conn, f"repair-{uuid.uuid4()}", "ledger", "LEDGER_REPAIR",
+                          record, "CLOSED", None)
+        _write_head(len(rows) + 1, current, rows[-1][8] if rows else GENESIS)
+        return state
+
+    return _locked(work)
+
+
+def recorded_repairs() -> list[str]:
+    conn = _connect()
+    try:
+        return [r[0] for r in conn.execute(
+            "SELECT rule_violated FROM compliance_log "
+            "WHERE action_taken = 'LEDGER_REPAIR' ORDER BY id")]
+    finally:
+        conn.close()
 
 
 def get_review(request_id: str) -> dict | None:

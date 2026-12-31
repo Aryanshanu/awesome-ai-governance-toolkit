@@ -409,7 +409,7 @@ def _ledger_counts() -> tuple[int, int, int, int]:
     try:
         conn = sqlite3.connect("ledger.db")
         # Review decisions and releases are ledger events, not new requests.
-        total   = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken NOT LIKE 'REVIEW!_%' ESCAPE '!' AND action_taken != 'RELEASED'").fetchone()[0]
+        total   = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken NOT LIKE 'REVIEW!_%' ESCAPE '!' AND action_taken NOT IN ('RELEASED', 'LEDGER_REPAIR')").fetchone()[0]
         held    = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken='PENDING_HITL'").fetchone()[0]
         blocked = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken='BLOCKED'").fetchone()[0]
         pending = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE review_status='PENDING_REVIEW'").fetchone()[0]
@@ -492,10 +492,13 @@ with header_right:
     st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
     if st.button("🔍 Run Integrity Check", use_container_width=True):
         try:
-            from src.database import verify_chain_integrity
+            from src.database import recorded_repairs, verify_chain_integrity
             intact, broken_at = verify_chain_integrity()
             if intact:
                 st.markdown('<div class="integrity-verified">✔ CHAIN INTEGRITY VERIFIED</div>', unsafe_allow_html=True)
+                repaired = len(recorded_repairs())
+                if repaired:
+                    st.warning(f"{repaired} repair(s) recorded in this ledger.")
             else:
                 st.error(f"⛔ CHAIN BROKEN at row {broken_at}")
         except Exception as e:
@@ -645,7 +648,7 @@ with col_right:
                     resp = requests.post(
                         f"{API_BASE}/v1/intercept",
                         json={"prompt": test_prompt},
-                        timeout=5,
+                        timeout=30,      # a configured classifier may take a while
                     )
                     status, data = resp.status_code, resp.json()
                 except requests.ConnectionError:
