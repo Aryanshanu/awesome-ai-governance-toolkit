@@ -23,6 +23,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Harm terms match whole words, and protective phrasing such as "prevent fraud" is no longer held.
 - `/v1/intercept` runs in a worker thread.
 - Container runs as a non-root user with data in `/data`; `.dockerignore` added; dependencies have upper bounds.
+- Base image pinned by digest; an optional build-only CA secret for builds behind a TLS proxy; a CI job builds and checks the image.
 - Demo rows only with `GOVERNANCE_DEMO=1`; packaging paths fixed; unused `config/policy.json` removed.
 
 ## [1.0.0] — 2026-05-15

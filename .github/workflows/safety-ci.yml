@@ -156,3 +156,62 @@ jobs:
               sys.exit(f"CHAIN BROKEN at row {broken_at}")
           print("Hash chain integrity: VERIFIED")
           EOF
+
+  # ---------------------------------------------------------------------------
+  # Job 3 — Container image: build, run, and check the hardening
+  # ---------------------------------------------------------------------------
+  container-image:
+    name: Container Image Build and Checks
+    runs-on: ubuntu-latest
+    needs: unit-tests
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t ai-governance:ci .
+
+      - name: Image size
+        run: |
+          docker image inspect ai-governance:ci --format '{{.Size}} bytes'
+          docker image ls ai-governance:ci
+
+      - name: Image holds no history, tests or old code
+        run: |
+          for p in /app/.git /app/_backup /app/tests; do
+            if docker run --rm --entrypoint sh ai-governance:ci -c "test -e $p"; then
+              echo "FAIL: $p is in the image" && exit 1
+            fi
+          done
+          echo "No .git, _backup or tests in /app"
+
+      - name: Start container
+        run: |
+          docker run -d --name gov -p 8000:8000 ai-governance:ci
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && break
+            sleep 2
+          done
+          curl -sf http://localhost:8000/health || (docker logs gov; exit 1)
+
+      - name: Runs as a non-root user
+        run: |
+          UID_IN=$(docker exec gov id -u)
+          echo "uid: $UID_IN"
+          [ "$UID_IN" != "0" ] || (echo "FAIL: container runs as root" && exit 1)
+
+      - name: Ledger is written under /data
+        run: |
+          curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8000/v1/intercept \
+            -H "Content-Type: application/json" \
+            -d '{"prompt": "Summarise the Q3 earnings report for the board."}'
+          docker exec gov ls -l /data
+          docker exec gov test -s /data/ledger.db || (echo "FAIL: no ledger in /data" && exit 1)
+          if docker exec gov sh -c 'test -e /app/ledger.db'; then
+            echo "FAIL: ledger written into /app" && exit 1
+          fi
+
+      - name: Container logs
+        if: always()
+        run: docker logs gov || true

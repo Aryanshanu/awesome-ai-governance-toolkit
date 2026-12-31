@@ -23,3 +23,6 @@ config/state.json
 dist
 build
 *.egg-info
+
+# Build-only proxy CA (never commit, never in the image)
+**/*.crt

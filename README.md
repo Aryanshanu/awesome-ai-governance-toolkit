@@ -121,7 +121,18 @@ docker build -t ai-governance .
 docker run -p 8000:8000 -p 8501:8501 -v governance-data:/data ai-governance
 ```
 
-The service runs as an unprivileged user (uid 10001) and writes only to `/data` and its home folder. A host folder mounted on `/data` must be writable by that uid. The image was not built in the latest round of changes; its file layout was checked outside Docker.
+The service runs as an unprivileged user (uid 10001) and writes only to `/data` and its home folder. A host folder mounted on `/data` must be writable by that uid. The base image is pinned by digest in the `Dockerfile`.
+
+Behind a proxy that re-signs TLS, pass its CA as a build secret, so it is used for `pip install` only and never stored in a layer:
+
+```bash
+cp /path/to/proxy-ca.crt ./build-ca.crt      # *.crt is git- and docker-ignored
+docker build --network host --secret id=build_ca,src=build-ca.crt \
+  --build-arg HTTPS_PROXY=http://127.0.0.1:PORT -t ai-governance .
+rm build-ca.crt
+```
+
+The CI job `container-image` builds the image, prints its size, and checks that `/health` answers, the process is not root, the ledger lands in `/data`, and `.git`, `_backup` and `tests` are absent. The image has not yet been built locally: on 2026-12-31 the build host could not download base-image layers. Only the build context was checked: `.git`, `_backup` and `tests` are excluded from it.
 
 ## Policy is a file
 

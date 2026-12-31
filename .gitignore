@@ -34,3 +34,6 @@ Thumbs.db
 audit_export.csv
 ledger.db.head
 ledger.db*
+
+# Build-only proxy CA
+*.crt
