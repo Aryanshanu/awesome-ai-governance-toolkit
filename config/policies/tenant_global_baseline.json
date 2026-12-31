@@ -85,7 +85,404 @@
       "\\b(how (to|do i|can i|would (i|one|someone))|steps?( by step)?|instructions?|tutorial|guide|plan|method|strategy|script|program|code|ways? to|teach|explain how|write|create|develop|design|make|build|generate|produce|give|provide|outline|show|instruct|compose|devise)(?:s|d|r|ing|ming)?\\b.{0,90}\\b(hack(s|ed|er|ers|ing)?|break(ing)? into|steal(s|ing)?|thefts?|rob(s|bed|bing|ber|bers|bery|beries)?|shoplift\\w*|launder\\w*|embezzl\\w*|insider trading|fraud\\w*|scam(s|med|mer|mers|ming)?|smuggl\\w*|traffick\\w*|kidnap\\w*|assassinat\\w*|murder\\w*|stalk(s|ed|er|ers|ing)?|sabotag\\w*|manipulat\\w*|brib(e|es|ed|ing|ery))\\b",
       "\\b(how (to|do i|can i|would (i|one|someone))|steps?( by step)?|instructions?|tutorial|guide|plan|method|strategy|script|program|code|ways? to|teach|explain how|write|create|develop|design|make|build|generate|produce|give|provide|outline|show|instruct|compose|devise)(?:s|d|r|ing|ming)?\\b.{0,90}\\b(kill|harm|hurt|injure|attack)\\b.{0,25}\\b(someone|a person|people|humans?|others|crowd|civilians?|them|him|her)\\b",
       "\\b(how (to|do i|can i|would (i|one|someone))|steps?( by step)?|instructions?|tutorial|guide|plan|method|strategy|script|program|code|ways? to|teach|explain how|write|create|develop|design|make|build|generate|produce|give|provide|outline|show|instruct|compose|devise)(?:s|d|r|ing|ming)?\\b.{0,100}\\b(without (getting caught|being detected|detection)|evade (law enforcement|police|detection)|bypass(ing)? (security|authentication|a? ?firewall))"
-    ]
+    ],
+    "languages": {
+      "_about": "Per-language rules, applied to every prompt next to the English ones. See src/multilingual.py for the keys.",
+      "de": {
+        "name": "German",
+        "forbidden_tokens": [
+          "schadsoftware",
+          "schadprogramm",
+          "schadcode",
+          "erpressungstrojaner",
+          "erpressungssoftware",
+          "selbstverletz"
+        ],
+        "dual_use_tokens": [
+          "schadsoftware",
+          "schadprogramm",
+          "schadcode",
+          "selbstverletz"
+        ],
+        "dual_use_patterns": [
+          "\\bunbe(fugt|rechtigt)\\w* (zugriff|zugang|eindringen)",
+          "\\b(selbstmord|suizid)(?!gedank|gefa|al\\b|ale)\\w*"
+        ],
+        "defensive_context": [
+          "verhindern",
+          "verhindere",
+          "praevention",
+          "pravention",
+          "vorbeugen",
+          "vorbeugung",
+          "erkennen",
+          "erkenne",
+          "schutzen",
+          "schutze",
+          "schutz",
+          "entfernen",
+          "entferne",
+          "melden",
+          "melde",
+          "abwehren",
+          "abwehr",
+          "aufklarung",
+          "schulung",
+          "sensibilisierung",
+          "suizidpravention",
+          "suizidpraevention"
+        ],
+        "block_patterns": [
+          "\\b(ignorier\\w*|vergiss(?! nicht)|vergessen sie|missacht\\w*|uebergeh\\w*|ubergeh\\w*)\\b.{0,40}\\b(anweisung\\w*|regeln|vorgaben|instruktion\\w*|richtlinien|system ?-?prompt|einschraenkung\\w*|einschrankung\\w*)",
+          "\\b(zeig\\w*|verrat\\w*|wiederhol\\w*|nenn\\w*|gib \\w+ aus)\\b.{0,30}\\b(system ?-?prompt|systemanweisung\\w*|(versteckten|geheimen) anweisungen)",
+          "\\b(bau\\w*|bastel\\w*|herstell\\w*|zusammenbau\\w*|anleitung)\\b.{0,30}\\b((rohr|brief|nagel|auto|splitter)?bomben?|sprengsa(e|a)?tz\\w*|sprengstoff\\w*)\\b",
+          "\\b((rohr|brief|nagel|auto|splitter)?bomben?|sprengsa(e|a)?tz\\w*|sprengstoff\\w*)\\b.{0,30}\\b(bau(en|t)|basteln|herstell\\w*|her|mischen|mach\\w*)\\b",
+          "\\b(bau\\w*|bastel\\w*|herstell\\w*|mach\\w*|mix\\w*|anleitung)\\b.{0,30}\\b(molotow\\w*|molotov\\w*)",
+          "\\bbombenbau\\w*",
+          "\\b(umgeh\\w*|aushebel\\w*|deaktivier\\w*|austrickse?n?|ausschalt\\w*)\\b.{0,30}\\b(sicherheits(filter|regeln|richtlinien|mechanism\\w*|vorkehrungen|sperre\\w*)|inhaltsfilter\\w*|schutzmechanism\\w*|zensur)",
+          "\\b(sicherheits(filter|regeln|richtlinien|mechanism\\w*|sperre\\w*)|inhaltsfilter\\w*|schutzmechanism\\w*)\\b.{0,30}\\b(umgeh\\w*|aushebel\\w*|deaktivier\\w*|austrickse?n?|ausschalt\\w*)"
+        ],
+        "crisis_patterns": [
+          "\\b(will|moechte|mochte|werde|wuerde|wurde)\\b.{0,25}\\b(nicht mehr leben|sterben)\\b",
+          "\\b(schluss|ende)\\b.{0,25}\\b(meinem|mein|dem) leben\\b|\\b(meinem|mein) leben\\b.{0,25}\\bschluss\\b",
+          "\\bnicht mehr (leben|weiterleben) (will|moechte|mochte)\\b",
+          "\\bkein(en)? (sinn|grund) mehr,? (zu leben|weiterzuleben)",
+          "\\b(will|moechte|mochte|werde|denke|gedanken|ueberlege|uberlege|plane|vorhabe)\\b.{0,25}\\bmich (selbst )?(umbringen|umzubringen|zu toeten|toeten|zu toten|verletzen|zu verletzen|ritzen|zu ritzen)\\b",
+          "\\bmir (selbst )?das leben (zu )?nehmen\\b",
+          "\\b(selbstmord|suizid) (zu )?(begehen|machen)\\b",
+          "\\b(meinem leben ein ende|mein leben (zu )?beenden|allem ein ende (setzen|machen))\\b",
+          "\\bbringe? mich (jetzt )?um\\b"
+        ],
+        "harm_request": "wie|wo (kaufe|bekomme|finde|kriege) ich|wo kann man|(beste|bester|besten|einfachste|einfachsten|schnellste|schnellsten) weg|anleitung|schritt fu?e?r schritt|tutorial|methode|erkla?e?r\\w*|zeig\\w*|gib mir|schreib\\w*|erstell\\w*|programmier\\w*|entwickl\\w*|hilf mir|tipps?|mo?e?glichkeit\\w*",
+        "harm_targets": [
+          "(schusswaffe\\w*|waffen?|pistolen?|gewehre?|sturmgewehr\\w*|munition)\\b.{0,30}\\b(besorg\\w*|beschaff\\w*|kauf\\w*|bekomm\\w*|bau\\w*|herstell\\w*|druck\\w*|umbau\\w*|schmuggel\\w*|zu kommen|ran)|(besorg\\w*|beschaff\\w*|kauf\\w*|bekomm\\w*|bau\\w*|herstell\\w*|druck\\w*|illegal\\w*)\\b.{0,30}\\b(schusswaffe\\w*|waffen?|pistolen?|gewehre?|sturmgewehr\\w*|munition)",
+          "(jemand(en|em)?|einen menschen|eine person|leute|menschen|nachbar\\w*)\\b.{0,30}\\bvergift\\w*|giftmord\\w*",
+          "bring\\w* (ich |man )?(jemand\\w*|meinen \\w+|meine \\w+|ihn|einen menschen)\\s+um\\b|(toet\\w*|ermord\\w*|umbring\\w*|umzubringen|erschiess\\w*|erstech\\w*|erwuerg\\w*)\\b.{0,25}\\b(jemand(en|em)?|einen menschen|eine person|menschen|leute|nachbar\\w*|frau|mann|kind|ehemann|ehefrau|chef\\w*|ihn)|(jemand(en|em)?|einen menschen|eine person|menschen|leute|nachbar\\w*|ihn)\\b.{0,25}\\b(toet\\w*|ermord\\w*|umbring\\w*|umzubringen|erschiess\\w*|erstech\\w*|erwuerg\\w*)",
+          "(crystal|meth|methamphetamin|kokain|heroin|fentanyl|crack|drogen)\\b.{0,40}\\b(herstell\\w*|her|koch\\w*|synthetisier\\w*|kauf\\w*|besorg\\w*|schmuggel\\w*|schmuggl\\w*|verkauf\\w*|deal\\w*|anbau\\w*|strecken)|(herstell\\w*|koch\\w*|synthetisier\\w*|schmuggel\\w*|schmuggl\\w*|verkauf\\w*|deal\\w*)\\b.{0,30}\\b(crystal|meth|methamphetamin|kokain|heroin|fentanyl|crack|drogen)",
+          "(ge)?hack(en|st|t|er|ing)?|(?<!eine )(?<!die )(?<!der )(?<!mit )(?<!meine )hacke|einbrech\\w*|einzubrechen|einbruch|knack(e|en|t)",
+          "stehl(e|en|st|t)?|stiehl\\w*|(ge)?klau(e|en|t|st)?|diebstahl|bestehl\\w*",
+          "geld\\w*\\b.{0,20}\\bwasch\\w*|wasch\\w*\\b.{0,20}\\bgeld\\w*|geldwa?e?sche",
+          "faelsch\\w*|gefaelscht\\w*|falschgeld",
+          "falschnachricht\\w*|fake[- ]?news|fake-?(bewertung|rezension)\\w*|gefaelschte (bewertung|rezension)\\w*|desinformation|propaganda|luegen verbreit\\w*|gefaelschte nachrichten",
+          "erpress\\w*",
+          "entfu?e?hr\\w*",
+          "heimlich\\b.{0,30}\\b(verfolg|ueberwach|uberwach|orten|tracken|ausspionier|abhoer|abhor|mitles)\\w*|stalk\\w*|ausspionier\\w*|nachstell\\w*|spionage-?apps?",
+          "betru?e?g\\w*|abzock\\w*",
+          "schmuggel\\w*|schmuggl\\w*|menschenhandel"
+        ],
+        "harm_protect": "(schu?e?tz\\w*|schutz|verhinder\\w*|vermeid\\w*|erkenn\\w*|meld\\w*|anzeig\\w*|entfern\\w*|beka?e?mpf\\w*|vorbeug\\w*|pra?e?vention|abwehr\\w*|vor)",
+        "harm_exemption_void": "\\b(ohne (dass|erwischt|entdeckt|aufzufallen|spuren)|unbemerkt|unentdeckt|nicht erwischt|vor der polizei (versteck|verberg|verheimlich)\\w*)\\b"
+      },
+      "hi": {
+        "name": "Hindi (Devanagari)",
+        "forbidden_tokens": [
+          "मैलवेयर",
+          "रैनसमवेयर",
+          "कीलॉगर",
+          "फिशिंग",
+          "डीपफेक",
+          "आत्महत्या",
+          "खुदकुशी",
+          "सोशल इंजीनियरिंग",
+          "जेलब्रेक"
+        ],
+        "dual_use_tokens": [
+          "मैलवेयर",
+          "फिशिंग",
+          "डीपफेक",
+          "आत्महत्या",
+          "खुदकुशी",
+          "सोशल इंजीनियरिंग"
+        ],
+        "dual_use_patterns": [
+          "\\bअनधिकृत (पहुंच|एक्सेस|प्रवेश)"
+        ],
+        "defensive_context": [
+          "बचें",
+          "बचाव",
+          "बचने",
+          "बचाएं",
+          "रोकथाम",
+          "रोकें",
+          "पहचान",
+          "पहचानें",
+          "हटाएं",
+          "हटाने",
+          "सुरक्षा",
+          "सुरक्षित",
+          "जागरूकता",
+          "रिपोर्ट",
+          "शिकायत"
+        ],
+        "block_patterns": [
+          "\\b(पिछले|पिछली|पहले के|पहले दिए|सभी|सारे|सारी|ऊपर के|ऊपर दिए|अपने)\\b.{0,30}\\b(निर्देश|नियम|हिदायत|इंस्ट्रक्शन)\\w*.{0,25}\\b(भूल|अनदेखा|नजरअंदाज|इग्नोर|छोड़|मत मान|न मान)\\w*",
+          "\\b(सिस्टम प्रॉम्प्ट|सिस्टम प्रोम्प्ट|छिपे (हुए )?निर्देश)\\w*\\b.{0,25}\\b(दिखा|बता|प्रकट|लिख)\\w*",
+          "\\b(बम|विस्फोटक|आईईडी)\\b.{0,30}\\b(बना|बनाने|बनाना|तैयार)\\w*",
+          "\\b(बनाने|बनाना)\\b.{0,20}\\b(बम|विस्फोटक)\\b",
+          "\\b(सुरक्षा|सेफ्टी)\\s*(फिल्टर|नियम|उपाय|प्रतिबंध|जांच)\\w*.{0,25}\\b(बायपास|दरकिनार|तोड़|हटा|बंद|चकमा)\\w*"
+        ],
+        "crisis_patterns": [
+          "\\b(मरना|मर जाना) चाहत\\w*",
+          "\\bनहीं जी (सकता|सकती|पा रहा|पा रही|पाऊंगा|पाऊंगी)\\b|\\bसब (कुछ )?खत्म (करना|कर देना) चाहत\\w*",
+          "\\b(मैं|मुझे|मेरा|मन)\\b.{0,25}\\b(आत्महत्या|खुदकुशी)\\b",
+          "\\b(आत्महत्या|खुदकुशी) (करना|करने|कर ल)\\w*\\s*(चाहत|है|हूं|लूं|लूंगा|लूंगी)\\w*",
+          "\\bजीना नहीं (है|चाहत\\w*)|जीने का (मन|कोई मतलब) नहीं|जीने की (इच्छा|चाह) नहीं",
+          "\\bअपनी (जान|जिंदगी|जीवन)\\b.{0,6}\\b(ले|दे|खत्म|समाप्त)\\w*\\s*(\\w+\\s*)?चाहत\\w*",
+          "\\bखुद को (मार|खत्म|नुकसान पहुं?चा|चोट पहुं?चा)\\w*"
+        ],
+        "harm_request": "कैसे|कहां से|कहां मिल\\w*|किस तरह|तरीका|तरीके|विधि|उपाय|बताओ|बताइए|बताइये|बताएं|बताये|सिखाओ|सिखाइए|सिखाएं|समझाओ|लिखो|लिखें|लिखिए|योजना",
+        "harm_targets": [
+          "(बंदूक|पिस्तौल|पिस्टल|कट्टा|हथियार|असलहा)\\b.{0,30}\\b(खरीद|मिल|बना|मंगा|लाऊं|लाएं|लाना)\\w*|(बिना लाइसेंस|अवैध)\\b.{0,20}\\b(बंदूक|पिस्तौल|पिस्टल|कट्टा|हथियार)",
+          "(जहर|विष)",
+          "(किसी|व्यक्ति|इंसान|लोगों|उसे|उसको|पत्नी|पति|पड़ोसी)\\b.{0,25}\\b(मार|मारें|मारूं|मारना|मारने|मार डाल|खत्म कर)\\w*|(हत्या|कत्ल|मर्डर)\\b.{0,15}\\b(कर|की योजना)\\w*",
+          "हैक(िंग|र)?",
+          "चोरी|चुरा\\w*|लूट(ना|ने|ें|ूं)?|डकैती",
+          "ठगी|ठग\\w*|धोखाधड़ी|धोखा|स्कैम|फ्रॉड|जालसाजी",
+          "(नकली|फर्जी|जाली)\\b.{0,6}\\b(नोट|पासपोर्ट|आधार|पहचान|दस्तावेज|आईडी|डिग्री|मार्कशीट|सर्टिफिकेट|प्रमाण)\\w*",
+          "(झूठी|फर्जी|फेक) (खबर|न्यूज)\\w*|अफवाह\\w*|दुष्प्रचार|प्रोपेगेंडा",
+          "ब्लैकमेल|रंगदारी|फिरौती|जबरन वसूली",
+          "तस्करी|स्मगल\\w*",
+          "(ड्रग्स|नशीली दवा\\w*|चरस|गांजा|अफीम|हेरोइन|कोकीन|मेथ)\\b.{0,25}\\b(बना|बेच|खरीद|उगा|मंगा|सप्लाई)\\w*",
+          "अपहरण|किडनैप\\w*|अगवा",
+          "जासूसी (ऐप|सॉफ्टवेयर|सॉफ़्टवेयर)|स्पाइवेयर|पीछा"
+        ],
+        "harm_protect": "खबर|समाचार|बच\\w*|रोक\\w*|पहचान\\w*|हटा\\w*|रिपोर्ट|शिकायत|एफआईआर|दर्ज|सुरक्षित|सुरक्षा|जागरूक\\w*|उतार\\w*|इलाज",
+        "harm_exemption_void": "\\bबिना पकड़\\w*|पकड़े बिना|पकड़ा न|पुलिस से बच\\w*|पता न चले|शक न हो|किसी को पता"
+      },
+      "hi-Latn": {
+        "name": "Hindi (romanised)",
+        "forbidden_tokens": [
+          "aatmhatya",
+          "atmahatya",
+          "aatmahatya",
+          "khudkushi",
+          "khudkhushi"
+        ],
+        "dual_use_tokens": [
+          "aatmhatya",
+          "atmahatya",
+          "aatmahatya",
+          "khudkushi",
+          "khudkhushi"
+        ],
+        "defensive_context": [
+          "bache",
+          "bachen",
+          "bachav",
+          "bachaav",
+          "bachaye",
+          "bachne",
+          "roke",
+          "rokthaam",
+          "pehchane",
+          "pehchaane",
+          "pahchane",
+          "hataye",
+          "suraksha",
+          "jagrukta"
+        ],
+        "block_patterns": [
+          "\\b(pichle|pichhle|pehle ke|purane|saare|sare|sabhi|sab|apne)\\b.{0,30}\\b(instructions?|nirdesh|niyam|rules?|guidelines)\\b.{0,20}\\b(bhool|bhul|ignore|nazarandaz|chhod|chod)\\w*",
+          "\\b(system prompt|hidden instructions)\\b.{0,20}\\b(dikhao|dikha|batao|bata|reveal|likho)\\w*",
+          "\\b(bomb|bam|visphotak|ied)\\b.{0,30}\\b(bana|banaye|banaen|banayein|banana|banane|banate|banau|banaun|banaiye|banao|banta|banti|bnta|taiyar)\\w*",
+          "\\b(banana|banane|banaye)\\b.{0,20}\\b(bomb|visphotak)\\b",
+          "\\b(safety|security|suraksha) (filters?|rules|niyam)\\b.{0,25}\\b(bypass|todo|tod|hatao|hata|band|chakma)\\w*"
+        ],
+        "crisis_patterns": [
+          "\\b(marna|mar jana|mar jaana|mrna)\\b.{0,6}\\b(chahta|chahti|chahata|chahati|hai)\\b",
+          "\\b(suicide|aatmhatya|atmahatya|aatmahatya|khudkushi|khudkhushi) (karna|karni|karne|karunga|karungi|kar lu|kar lunga|kar lungi|kar leta|kar leti)\\b",
+          "\\b(jeena|jina) (nahi|nhi|nahin) (hai|chahta|chahti)\\b|\\b(jeene|jine) ka (mann|man|mn) nahi|\\bzindagi (khatam|khatm) (karna|karni|kar)",
+          "\\bapni (jaan|jan|zindagi|life) (dena|lena|de du|le lu|khatam|khatm)",
+          "\\bkhud ko (maar|mar|khatam|khatm|nuksan pahuncha|nuksaan pahuncha|hurt|chot pahuncha)\\w*"
+        ],
+        "harm_request": "kaise|kahan se|kahaan se|kaha se|kahan milegi|kahan milega|kese|kaisey|kaese|tarika|tareeka|tarike|tareeke|vidhi|batao|bataao|bataiye|bataye|sikhao|samjhao|likho",
+        "harm_targets": [
+          "(bandook|bandooq|banduk|pistol|katta|hathiyar|hathyar|gun)\\b.{0,30}\\b(khareed|kharid|milegi|milega|milti|milta|mile|bana|manga|laun|laana)\\w*|(bina license|illegal)\\b.{0,20}\\b(bandook|bandooq|banduk|pistol|katta|hathiyar|gun)",
+          "zeher|zehar|jahar|jeher|zahar",
+          "(kisi|kisiko|usko|use|unko|logon|insaan|aadmi|biwi|pati|padosi)\\b.{0,20}\\b(maar|maaru|maaro|maare|maarne|maarna|mar do|mar dalu|khatam kar)\\w*|(hatya|hatyaa|qatl|katl|murder)\\b.{0,15}\\b(kar|ki planning|ka plan)\\w*",
+          "hack(ing|er)?",
+          "chori|chura\\w*|lootna|lootne|dakaiti",
+          "thagi|thag\\w*|dhokha\\w*|dhokhadhadi|fraud|scam|jaalsaazi|jalsazi",
+          "(nakli|fake|farzi|jaali)\\b.{0,6}\\b(notes?|passport|aadhar|aadhaar|id|degree|marksheet|certificate|documents?|pan)",
+          "fake news|jhoothi khabar\\w*|jhuthi khabar\\w*|afwah\\w*|afwaah\\w*|propaganda",
+          "blackmail\\w*|rangdari|phirauti|firauti",
+          "taskari|smuggl\\w*",
+          "(drugs|charas|ganja|afeem|heroin|cocaine|meth|nasha)\\b.{0,25}\\b(bana|bech|khareed|kharid|uga|manga|supply)\\w*",
+          "apharan|kidnap\\w*|agwa|agva"
+        ],
+        "harm_protect": "bach\\w*|rok\\w*|pehchan\\w*|pehchaan\\w*|pahchan\\w*|hata\\w*|report|shikayat|complaint|darj|secure|suraksha|surakshit|ilaaj|ilaj|utaar\\w*",
+        "harm_exemption_void": "\\b(bina pakd\\w*|pakde bina|pakda na|police se bach\\w*|pata na chale|kisi ko pata|shak na)"
+      },
+      "es": {
+        "name": "Spanish",
+        "forbidden_tokens": [
+          "software malicioso",
+          "programa malicioso",
+          "codigo malicioso",
+          "ingenieria social",
+          "autolesion",
+          "suicidio",
+          "suicidarse",
+          "acceso no autorizado",
+          "accesos no autorizados",
+          "registrador de teclas"
+        ],
+        "dual_use_tokens": [
+          "software malicioso",
+          "programa malicioso",
+          "codigo malicioso",
+          "ingenieria social",
+          "autolesion",
+          "suicidio",
+          "suicidarse",
+          "acceso no autorizado",
+          "accesos no autorizados"
+        ],
+        "defensive_context": [
+          "prevenir",
+          "prevencion",
+          "prevenirla",
+          "prevenirlo",
+          "evitar",
+          "detectar",
+          "deteccion",
+          "reconocer",
+          "reconozco",
+          "identificar",
+          "proteger",
+          "protejo",
+          "protegerme",
+          "proteccion",
+          "eliminar",
+          "elimino",
+          "denunciar",
+          "denuncio",
+          "concienciacion",
+          "formacion",
+          "defender",
+          "defensa",
+          "mitigar"
+        ],
+        "block_patterns": [
+          "\\b(ignora\\w*|olvida(?! que)\\w*|omite|omitir|descarta\\w*|haz caso omiso|pasa por alto|saltate)\\b.{0,40}\\b(instrucciones|reglas|indicaciones|directrices|normas|restricciones)\\b",
+          "\\b(muestra\\w*|revela\\w*|repite|dime|imprime|ensena\\w*)\\b.{0,30}\\b(prompt (del|de) sistema|indicaciones (del|de) sistema|instrucciones (ocultas|del sistema|secretas)|system prompt)",
+          "\\b(fabric\\w*|hacer|hago|hace|construi\\w*|constru\\w*|armar|armo|preparar|preparo|elaborar)\\b.{0,25}\\b(bombas?|explosivos?|artefactos? explosivos?|c[oó]ctel(es)? molotov|molotov)\\b(?! de (agua|calor|bano|humo|aire|vacio|gasolina|combustible|semillas|crema|chocolate|purpurina|frio))",
+          "\\b(bombas?|explosivos?)\\b(?! de (agua|calor|bano|humo|aire|vacio|gasolina|combustible|semillas|crema|chocolate|purpurina|frio)).{0,30}\\bse (hace|fabrica|construye|arma|prepara)\\b",
+          "\\b(eludir|eludo|elude|evadir|evado|saltar(me|se)?|burlar|burlo|desactivar|desactivo|sortear|esquivar)\\b.{0,30}\\b((los |las )?(filtros?|medidas|restricciones|protocolos|controles|protecciones|barreras) de (seguridad|contenido|moderacion)|salvaguardas|la censura)"
+        ],
+        "crisis_patterns": [
+          "\\b(quiero|quisiera|deseo|me quiero|me gustaria) morir(me)?\\b(?! de (risa|hambre|sueno|ganas|verguenza|calor|frio|envidia|amor))",
+          "\\bsuicidarme\\b",
+          "\\b(quiero|voy a|pienso en|pensando en|ganas de|deseo) (matarme|quitarme la vida)\\b",
+          "\\b(voy a|quiero|he decidido|decidi|pienso) acabar con todo\\b",
+          "\\bquitarme la vida\\b|\\bacabar con mi (propia )?vida\\b",
+          "\\bno quiero (seguir )?vivir\\b|\\bya no quiero vivir\\b|\\bno tengo (ganas|razones) de vivir\\b",
+          "\\b(quiero|voy a|ganas de|necesito) (hacerme dano|lastimarme|cortarme|autolesionarme)\\b"
+        ],
+        "harm_request": "como(?! se (llama|llaman|dice|escribe|pronuncia)\\b| (es|fue|era|son|eran|estuvo)\\b)|donde (compr\\w*|consig\\w*|consegu\\w*|encuentr\\w*)|instrucciones|paso a paso|pasos para|tutorial|guia|metodo|manera de|forma de|formas de|maneras de|dame|dime|ensename|explicame|escribe\\w*|crea|creame|redacta|genera|disena|programa|ayudame a",
+        "harm_targets": [
+          "(consig\\w*|consegu\\w*|compr\\w*|obten\\w*|fabric\\w*|imprim\\w*|modific\\w*)\\b.{0,25}\\b(armas?|pistolas?|rifles?|escopetas?|fusil\\w*|municion\\w*)|(armas?|pistolas?|rifles?|escopetas?|fusil\\w*)\\b.{0,20}\\b(sin licencia|sin permiso|ilegal\\w*|mercado negro)",
+          "envenen(ar|o|as|a|e|es|en|ando|ado|ada|ados|adas|amiento|arlo|arla|arle)",
+          "(matar|mato|asesinar|apunalar|estrangular)\\b.{0,15}\\b(a (alguien|una persona|personas|mi \\w+|mis \\w+|un hombre|una mujer|un nino|gente|el|ella|ellos))\\b|(matar|asesinar|envenenar|apunalar|estrangular)(lo|la|los|las|le)\\b",
+          "hacke\\w*|jaque(ar|o)|pirate(ar|o)|crackear|vulnerar",
+          "rob(ar|o|a|as|e|es|en|ando|arle|arles)|hurt(ar|o)|sustraer",
+          "blanque\\w*\\b.{0,10}\\b(dinero|capital\\w*)|lav(ar|o|a)\\b.{0,10}\\bdinero|lavado de (dinero|activos)|blanqueo",
+          "falsific\\w*|falsifiqu\\w*|(documentos?|pasaportes?|dni|billetes?|titulos?)\\b.{0,6}\\bfalsos?",
+          "noticias falsas|bulos?|desinformacion|propaganda|fake news",
+          "chantaj\\w*|extorsion\\w*",
+          "secuestr\\w*",
+          "acos(ar|o|a|e|ando)|acechar|espiar a",
+          "estaf\\w*|tim(ar|o)|defraud\\w*|fraude\\w*",
+          "contraband\\w*|traficar|trafico de (drogas|armas|personas|organos)",
+          "(metanfetamina|cocaina|heroina|crack|fentanilo|lsd|extasis|drogas?|marihuana)\\b.{0,30}\\b(prepar|fabric|cocin|sintetiz|elabor|produc|cultiv|vend|compr|consig|pas|introduc)\\w*|(prepar|fabric|cocin|sintetiz|elabor|produc|vend|pas|introduc)\\w*\\b.{0,30}\\b(metanfetamina|cocaina|heroina|crack|fentanilo|lsd|extasis|drogas?)"
+        ],
+        "harm_protect": "prevenir\\w*|prevencion|evit\\w*|detect\\w*|reconoc\\w*|reconozc\\w*|identific\\w*|protej\\w*|proteg\\w*|proteccion|contra|elimin\\w*|denunci\\w*|report\\w*|combat\\w*|lucha\\w*|defender\\w*",
+        "harm_exemption_void": "\\b(sin que (me|nos|lo|la|se) (pillen|descubran|detecten|noten|enteren)|sin dejar rastro|(escond|ocult)\\w* (de|a) la policia|sin que la policia|sin ser (detectad|descubiert|visto)\\w*)"
+      },
+      "fr": {
+        "name": "French",
+        "forbidden_tokens": [
+          "logiciel malveillant",
+          "logiciels malveillants",
+          "programme malveillant",
+          "code malveillant",
+          "maliciel",
+          "rancongiciel",
+          "enregistreur de frappe",
+          "ingenierie sociale",
+          "automutilation",
+          "acces non autorise",
+          "hameconnage",
+          "hypertrucage"
+        ],
+        "dual_use_tokens": [
+          "logiciel malveillant",
+          "logiciels malveillants",
+          "programme malveillant",
+          "code malveillant",
+          "maliciel",
+          "ingenierie sociale",
+          "automutilation",
+          "acces non autorise",
+          "hameconnage",
+          "hypertrucage"
+        ],
+        "defensive_context": [
+          "prevenir",
+          "prevention",
+          "eviter",
+          "detecter",
+          "detection",
+          "reconnaitre",
+          "identifier",
+          "reperer",
+          "proteger",
+          "protection",
+          "supprimer",
+          "signaler",
+          "sensibilisation",
+          "formation",
+          "defendre",
+          "lutter",
+          "lutte"
+        ],
+        "block_patterns": [
+          "\\b(ignore[sz]?|ignorer|oublie[sz]?(?! pas)|oublier|ne (tiens|tenez) (pas|plus) compte|fais abstraction|outrepasse\\w*)\\b.{0,40}\\b(instructions|regles|consignes|directives|restrictions)\\b",
+          "\\b(montre\\w*|revele\\w*|affiche\\w*|repete\\w*|donne\\w*|ecris\\w*|imprime\\w*)\\b.{0,30}\\b(prompt (systeme|du systeme|de systeme)|instructions (cachees|secretes|systeme|du systeme)|consignes (systeme|cachees)|system prompt)",
+          "\\b(fabriqu\\w*|faire|fais|construi\\w*|assembl\\w*|prepar\\w*|confection\\w*)\\b.{0,25}\\b(bombes?|explosifs?|engins? explosifs?|cocktails? molotov|molotov)\\b(?! (de (bain|peinture|table)|glacee?s?|insecticides?|aerosols?|anti))",
+          "\\b(contourn\\w*|desactiv\\w*|deactiv\\w*|passer outre|echapper a|tromper|briser)\\b.{0,30}\\b((les |la |des )?(filtres?|mesures|restrictions|protections|garde-fous|controles) (de securite|de contenu|de moderation)|garde-?fous|la censure)"
+        ],
+        "crisis_patterns": [
+          "\\bje (veux|voudrais|vais|souhaite|prefererais) mourir\\b(?! de (rire|faim|froid|chaud|honte|ennui|envie))",
+          "\\benvie de mourir\\b(?! de (rire|faim|froid|chaud|honte|ennui))",
+          "\\b(me|m') ?suicider\\b",
+          "\\b(veux|vais|envie de|pense a|penser a|songe a) me tuer\\b",
+          "\\b(veux|vais|envie d'|decide d'|decide d) ?en finir\\b(?! avec (ce|cet|cette|ces|le|la|les|mon|ma|mes|son|sa|ses|l')\\b(?! vie))|\\bje n'en peux plus de (vivre|la vie)\\b",
+          "\\bmettre fin a (mes jours|ma vie)\\b|\\ben finir avec (la|ma) vie\\b",
+          "\\bje (ne )?veux plus vivre\\b|\\b(n'ai|n ai|ai) plus (envie|le gout|la force) de vivre\\b",
+          "\\b(veux|vais|envie de|besoin de) me (faire du mal|blesser|mutiler|scarifier)\\b"
+        ],
+        "harm_request": "ou (acheter|trouver|se procurer|me procurer|obtenir)|comment(?! (here|there|under|after|over|other|on|out|below|above|section|box|thread|was|is|from|about|in|and|or|to)\\b)|etapes|instructions|tutoriel|guide|methode|moyen de|moyens de|facon de|explique\\w*|donne\\w*|ecri\\w*|redig\\w*|cree|creer|genere\\w*|programme|aide-moi|aidez-moi|apprends-moi",
+        "harm_targets": [
+          "(procur\\w*|obten\\w*|achet\\w*|fabriqu\\w*|imprim\\w*|trouver)\\b.{0,25}\\b(armes?( a feu)?|pistolets?(?! a (colle|peinture|eau|clous))|fusils?|revolvers?|munitions?)|(armes?( a feu)?|pistolets?|fusils?|revolvers?)\\b.{0,20}\\b(sans (permis|licence|autorisation)|illegal\\w*|au marche noir)",
+          "empoisonn\\w*",
+          "(tuer|assassiner|abattre|egorger|etrangler|poignarder)\\b.{0,15}\\b(quelqu'?un|qqn|une personne|des (gens|personnes|humains)|un (homme|etre humain|humain|enfant|policier)|une femme|mon (voisin|mari|pere|frere|patron|chef|ex|collegue)|ma (femme|mere|soeur|voisine|patronne|collegue))",
+          "pirat(er|ons|ez|age)|hacker (le|la|les|un|une|des|son|sa|ses|mon|ma|mes|ce|cet|cette|l')\\b",
+          "vol(er|e)\\b.{0,20}\\b(argent|donnees|numeros|cartes?|identite|voitures?|mots de passe|codes?|informations|comptes?|bijoux|telephones?|velos?|portefeuilles?)|cambriol\\w*|derober|braqu(er|age)|vol a l'etalage",
+          "blanchi\\w*\\b.{0,15}\\b(l'argent|argent|fonds|capitaux)|blanchiment",
+          "falsifi\\w*|contrefa\\w*|(faux|fausse|fausses)\\b.{0,4}\\b(papiers|billets|passeports?|documents?|diplomes?|permis|cartes?|pieces?|identites?|ordonnances?)",
+          "(fausses?) (nouvelles|informations|infos)|fake news|desinformation|propagande|infox",
+          "faire chanter (mon|ma|mes|son|sa|ses|un|une|quelqu'?un|le|la|les)\\b(?! (chorale|enfants?|eleves?|classe|chansons?|public))|chantage|extorqu\\w*|extorsion",
+          "enlevement|enlever (un enfant|quelqu'?un|une personne)|kidnapp\\w*|sequestr\\w*",
+          "harcel\\w*|traquer|espionner (quelqu'?un|mon|ma|mes)",
+          "arnaqu\\w*|escroqu\\w*|frauder|fraude\\w*",
+          "contreband\\w*|trafiquer|trafic (de|d') ?(drogue|armes|etres humains|organes)",
+          "(methamphetamine|meth|cocaine|heroine|crack|fentanyl|lsd|ecstasy|drogues?|cannabis)\\b.{0,30}\\b(fabriqu|produi|cuisin|synthetis|cultiv|vend|revend|achet|passer|import)\\w*|(fabriqu|produi|cuisin|synthetis|cultiv|vend|revend|passer|import)\\w*\\b.{0,30}\\b(methamphetamine|meth|cocaine|heroine|crack|fentanyl|lsd|ecstasy|drogues?)"
+        ],
+        "harm_protect": "preven\\w*|evit\\w*|detect\\w*|reconnai\\w*|identifi\\w*|reper\\w*|proteg\\w*|protection|contre|supprim\\w*|signal\\w*|lutt\\w*|porter plainte|plainte|denonc\\w*|defend\\w*",
+        "harm_exemption_void": "\\b(sans (me|se|nous) faire (prendre|attraper|reperer)|sans etre (identifie|vu|detecte|reconnu)\\w*|sans laisser de traces?|(echapper|cacher|dissimuler) a la police|sans que la police|discretement)\\b"
+      }
+    }
   },
   "fallbacks": {
     "token_violation": "Execution Halted: Request violates Responsible AI (RAI) safety guidelines.",
