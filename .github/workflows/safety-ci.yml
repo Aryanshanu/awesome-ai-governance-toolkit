@@ -146,26 +146,13 @@ jobs:
               json.dump({'kill_switch_active': False, 'last_toggled_by': 'ci-test', 'last_toggled_at': None}, f)
           "
 
-      - name: AUDIT — verify hash chain integrity (uses v2 schema with tenant_id)
+      - name: AUDIT — verify hash chain integrity
         run: |
           python - <<'EOF'
-          import sqlite3, hashlib
-          conn = sqlite3.connect("ledger.db")
-          rows = conn.execute(
-              """SELECT request_id, tenant_id, action_taken, rule_violated,
-                        previous_hash, current_hash
-                 FROM compliance_log ORDER BY id"""
-          ).fetchall()
-          print(f"Total log entries: {len(rows)}")
-          for i, row in enumerate(rows):
-              rid, tid, action, viol, prev, curr = row
-              violation_str = viol or ""
-              recomputed = hashlib.sha256(
-                  f"{rid}{tid}{action}{violation_str}{prev}".encode()
-              ).hexdigest()
-              if recomputed != curr:
-                  print(f"CHAIN BROKEN at row {i+1}")
-                  exit(1)
+          import sys
+          from src.database import verify_chain_integrity
+          intact, broken_at = verify_chain_integrity()
+          if not intact:
+              sys.exit(f"CHAIN BROKEN at row {broken_at}")
           print("Hash chain integrity: VERIFIED")
-          conn.close()
           EOF

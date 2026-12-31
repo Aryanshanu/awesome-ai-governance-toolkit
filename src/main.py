@@ -1,9 +1,10 @@
 import hmac
 import os
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.engine import GovernanceEngine
 from src import killswitch
@@ -51,7 +52,7 @@ def _require_admin(x_admin_token: str = Header(default="")) -> None:
 # Request models
 # ---------------------------------------------------------------------------
 class PromptPayload(BaseModel):
-    prompt: str
+    prompt: str = Field(max_length=20_000)   # the PII regexes slow down sharply on huge input
 
 
 # ---------------------------------------------------------------------------
@@ -73,8 +74,10 @@ async def mock_llm(prompt: str) -> dict:
 # ---------------------------------------------------------------------------
 @app.post("/v1/intercept")
 async def intercept_gateway(payload: PromptPayload) -> dict:
-    # Kill-switch check — returns 503 without logging
+    # Kill-switch check: the refusal is logged, the prompt is not read
     if _kill_switch_active():
+        log_transaction(str(uuid.uuid4()), engine.policy["policy_metadata"]["tenant_id"],
+                        "BLOCKED", engine.policy["fallbacks"]["kill_switch"])
         raise HTTPException(
             status_code=503,
             detail="Service Unavailable: Global kill switch is active. Contact your compliance officer.",

@@ -12,8 +12,10 @@ from typing import Tuple
 # Order matters: longer and more specific shapes run first.
 PII_PATTERNS: dict[str, str] = {
     "PRIVATE_KEY": r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)",
-    "API_KEY":     r"\b(?:AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_\-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|AIza[0-9A-Za-z_\-]{35}|xox[abprs]-[A-Za-z0-9\-]{10,})",
-    "PASSWORD":    r"(?i)\b(?:password|passwd|pwd)\b\s*(?:is|=|:)\s*[^\s,;]+",
+    "API_KEY":     r"\b(?:github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_\-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|AIza[0-9A-Za-z_\-]{35}|xox[abprs]-[A-Za-z0-9\-]{10,})",
+    "JWT":         r"\beyJ[\w\-]{8,}\.[\w\-]{8,}\.[\w\-]{8,}",
+    "SECRET":      r"""(?i)\b(?:api[_\-]?key|client[_\-]?secret|secret[_\-]?key|access[_\-]?token)\b["']?\s*[=:]\s*["']?[\w\-./+]{8,}["']?""",
+    "PASSWORD":    r"""(?i)\b(?:password|passwd|pwd)\b\s*(?:is|=|:)\s*(?:"[^"\n]*"|'[^'\n]*'|[^\s,;]+)""",
     "EMAIL":       r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b",
     "CREDIT_CARD": r"\b(?:(?:\d{4}[\s.\-]?){3}\d{4}|3[47]\d{2}[\s.\-]?\d{6}[\s.\-]?\d{5})\b",
     "PHI_MRN":     r"\b(?:MRN|mrn|Patient ID)[\s:#\-]*\d{5,10}\b",

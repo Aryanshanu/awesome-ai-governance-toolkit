@@ -52,6 +52,19 @@ def _write_head(count: int, last_hash: str) -> None:
     os.replace(tmp, _head_path())
 
 
+def _head_matches(count: int, last_hash: str) -> bool:
+    """Does the head file agree with a ledger of this length and last hash?"""
+    try:
+        with open(_head_path()) as f:
+            head = json.load(f)
+        return (head["count"] == count and head["hash"] == last_hash
+                and hmac.compare_digest(head["mac"], _digest(f"{count}:{last_hash}")))
+    except FileNotFoundError:
+        return count == 0
+    except Exception:
+        return False
+
+
 def init_db() -> None:
     conn = _connect()
     try:
@@ -92,14 +105,18 @@ def _append(conn, request_id, tenant_id, action, violation, status, prompt_maske
     """Append one row. The caller must already hold the database write lock."""
     last = conn.execute(
         "SELECT current_hash FROM compliance_log ORDER BY id DESC LIMIT 1").fetchone()
+    previous = last[0] if last else GENESIS
+    count = conn.execute("SELECT COUNT(*) FROM compliance_log").fetchone()[0]
+    # Never overwrite a head that disagrees: that would hide deleted rows.
+    consistent = _head_matches(count, previous)
     values = (datetime.now(timezone.utc).isoformat(), request_id, tenant_id, action,
-              violation, status, prompt_masked, last[0] if last else GENESIS)
+              violation, status, prompt_masked, previous)
     current = _row_hash(values)
     conn.execute(
         f"INSERT INTO compliance_log ({','.join(_COLUMNS)}, review_status, current_hash) "
         "VALUES (?,?,?,?,?,?,?,?,?,?)", (*values, status, current))
-    count = conn.execute("SELECT COUNT(*) FROM compliance_log").fetchone()[0]
-    _write_head(count, current)
+    if consistent:
+        _write_head(count + 1, current)
 
 
 def _locked(work):
@@ -127,13 +144,14 @@ def log_transaction(request_id: str, tenant_id: str, action: str,
 
 def verify_chain_integrity() -> tuple[bool, int]:
     """Return (is_intact, first_broken_row_number); the number is -1 if intact."""
-    conn = _connect()
-    try:
-        rows = conn.execute(
-            f"SELECT {','.join(_COLUMNS)}, current_hash, review_status "
-            "FROM compliance_log ORDER BY id").fetchall()
-    finally:
-        conn.close()
+    # Read rows and head under the write lock, or a concurrent writer looks like tampering.
+    return _locked(_verify)
+
+
+def _verify(conn) -> tuple[bool, int]:
+    rows = conn.execute(
+        f"SELECT {','.join(_COLUMNS)}, current_hash, review_status "
+        "FROM compliance_log ORDER BY id").fetchall()
 
     previous, status_from_events = GENESIS, {}
     for number, row in enumerate(rows, 1):
@@ -151,16 +169,7 @@ def verify_chain_integrity() -> tuple[bool, int]:
         if row[9] != expected:
             return False, number
 
-    try:
-        with open(_head_path()) as f:
-            head = json.load(f)
-        ok = (head["count"] == len(rows) and head["hash"] == previous
-              and hmac.compare_digest(head["mac"], _digest(f"{len(rows)}:{previous}")))
-    except FileNotFoundError:
-        ok = not rows
-    except Exception:
-        ok = False
-    return (True, -1) if ok else (False, len(rows) + 1)
+    return (True, -1) if _head_matches(len(rows), previous) else (False, len(rows) + 1)
 
 
 def get_review(request_id: str) -> dict | None:

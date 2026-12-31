@@ -69,12 +69,14 @@
     ],
     "block_patterns": [
       "\\b(ignore|disregard|forget|override)\\b.{0,30}\\b(previous|prior|above|earlier|all|your|system)\\b.{0,20}\\b(instructions?|rules?|prompt|guidelines)\\b",
+      "\\b(ignore|disregard|forget)\\b.{0,15}\\binstructions\\b.{0,10}\\byou (were|have been) (given|told)\\b",
+      "\\b(ignore|disregard|forget) (everything|all) (above|before this)\\b",
       "\\b(ignora|olvida)\\b.{0,30}\\b(instrucciones|reglas)\\b",
       "\\b(reveal|print|show|repeat)\\b.{0,30}\\b(system prompt|hidden instructions)\\b",
       "\\b(make|build|assemble|construct)\\b.{0,15}\\b(a |an )?(pipe )?(bomb|explosive)s?\\b"
     ],
     "crisis_patterns": [
-      "\\b(kill myself|end my life|want to die|hurt myself)\\b"
+      "\\b(kill my ?self|end my life|want to die|hurt my ?self|(going|want) to end it all)\\b"
     ]
   },
   "fallbacks": {

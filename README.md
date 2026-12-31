@@ -30,6 +30,16 @@ print(guard.verify_output("key AKIAIOSFODNN7EXAMPLE")["allowed"])  # False
 
 Install from source: the 1.0.1 package on PyPI fails outside the repository folder, and 1.1.0 is not published yet.
 
+## Dashboard
+
+```bash
+streamlit run dashboard.py
+```
+
+![Dashboard showing the audit ledger, the review queue and the prompt tester](assets/dashboard.png)
+
+Anyone can try prompts in the tester. If no API server is running, the dashboard runs the same checks in its own process. The kill switch and the approve and reject buttons stay locked until you set `DASHBOARD_PASSWORD` and type it in.
+
 ## How a request travels
 
 ```mermaid
@@ -71,8 +81,6 @@ curl -X POST -H "X-Admin-Token: $GOVERNANCE_ADMIN_TOKEN" -H "Content-Type: appli
 curl -X POST localhost:8000/v1/reviews/<id>/release     # works once
 ```
 
-The dashboard (`ai-governance-dashboard`) enables its controls only after you enter `DASHBOARD_PASSWORD`.
-
 ## Policy is a file
 
 Edit [`config/policies/tenant_global_baseline.json`](config/policies/tenant_global_baseline.json): forbidden terms and patterns, topics that need a person, and the messages shown.
@@ -97,6 +105,7 @@ These are separate projects that cover different points. They are not yet wired 
 
 ## Limits
 
+- A crash in the middle of a ledger write can leave the ledger reported as broken until someone checks it.
 - Not independently audited. It does not by itself make you compliant with the EU AI Act or any other law.
 - Filters are keyword and regex rules. They can be worded around, and they do not find names or addresses.
 - The API's LLM is a mock. To protect a real model, call `verify` before it and `verify_output` after it.

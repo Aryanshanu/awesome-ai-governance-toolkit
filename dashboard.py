@@ -373,6 +373,28 @@ def _is_admin() -> bool:
     return bool(expected) and hmac.compare_digest(given.encode(), expected.encode())
 
 
+def _check_in_process(prompt: str) -> tuple[int, dict]:
+    """Same firewall through the SDK, for hosts that run only the dashboard."""
+    from sentinel import Sentinel
+
+    if killswitch.is_active():
+        status = 503
+    else:
+        status = 200
+    result = Sentinel().verify(prompt[:20_000])   # logs the refusal too
+    if status == 503:
+        return status, {}
+    if not result.allowed:
+        held = "HITL: held for a person. " if result.flagged_for_review else ""
+        return 403, {"detail": f"{held}{result.reason} Request ID: {result.request_id}"}
+    return 200, {
+        "request_id": result.request_id,
+        "pii_redacted": result.pii_detected,
+        "explanation": "Checked in-process: no API server is running.",
+        "llm_response": f"[MOCK LLM] Governance-verified response for: '{result.clean_prompt[:60]}...'",
+    }
+
+
 def _load_ledger(query: str) -> pd.DataFrame:
     try:
         conn = sqlite3.connect("ledger.db")
@@ -386,11 +408,13 @@ def _load_ledger(query: str) -> pd.DataFrame:
 def _ledger_counts() -> tuple[int, int, int, int]:
     try:
         conn = sqlite3.connect("ledger.db")
-        total   = conn.execute("SELECT COUNT(*) FROM compliance_log").fetchone()[0]
+        # Review decisions and releases are ledger events, not new requests.
+        total   = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken NOT LIKE 'REVIEW!_%' ESCAPE '!' AND action_taken != 'RELEASED'").fetchone()[0]
+        held    = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken='PENDING_HITL'").fetchone()[0]
         blocked = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE action_taken='BLOCKED'").fetchone()[0]
         pending = conn.execute("SELECT COUNT(*) FROM compliance_log WHERE review_status='PENDING_REVIEW'").fetchone()[0]
         conn.close()
-        return total, total - blocked, blocked, pending
+        return total, total - blocked - held, blocked, pending
     except Exception:
         return 0, 0, 0, 0
 
@@ -427,8 +451,8 @@ with st.sidebar:
     st.text_input("Operator password", type="password", key="admin_password",
                   help="Set DASHBOARD_PASSWORD on the server to enable controls.")
     kill_switch = st.toggle(
-        disabled=not _is_admin(),
         "Global Kill Switch",
+        disabled=not _is_admin(),
         value=is_active,
         help="Halts ALL inbound AI requests immediately. Returns 503 to all callers.",
     )
@@ -527,7 +551,7 @@ with col_left:
         def style_action(val):
             if val == "BLOCKED":
                 return "background-color: rgba(218,54,51,0.15); color: #f85149; font-weight:600;"
-            elif val == "APPROVED":
+            elif val in ("PASSED", "APPROVED", "REVIEW_APPROVED"):
                 return "background-color: rgba(35,134,54,0.15); color: #3fb950; font-weight:600;"
             return ""
 
@@ -555,7 +579,7 @@ with col_right:
     st.markdown('<div class="section-title">⏳ Human Review Queue & HITL Triggers</div>', unsafe_allow_html=True)
 
     df_review = _load_ledger("""
-        SELECT request_id, rule_violated, action_taken
+        SELECT request_id, rule_violated, action_taken, prompt_masked
         FROM compliance_log
         WHERE review_status = 'PENDING_REVIEW'
         ORDER BY id DESC
@@ -585,6 +609,9 @@ with col_right:
                         <div class="review-item-rule">{html.escape(rule)}</div>
                     </div>
                     """, unsafe_allow_html=True)
+                    # Reviewers need to read the request; anonymous visitors do not.
+                    if _is_admin() and row.get("prompt_masked"):
+                        st.text(row["prompt_masked"])
                 with rc2:
                     if st.button("✅ Approve", key=f"approve_{rid}", use_container_width=True, disabled=not _is_admin()):
                         update_review_status(rid, "APPROVED")
@@ -614,13 +641,16 @@ with col_right:
             st.warning("Enter a prompt first.")
         else:
             try:
-                resp = requests.post(
-                    f"{API_BASE}/v1/intercept",
-                    json={"prompt": test_prompt},
-                    timeout=5,
-                )
-                if resp.status_code == 200:
-                    data = resp.json()
+                try:
+                    resp = requests.post(
+                        f"{API_BASE}/v1/intercept",
+                        json={"prompt": test_prompt},
+                        timeout=5,
+                    )
+                    status, data = resp.status_code, resp.json()
+                except requests.ConnectionError:
+                    status, data = _check_in_process(test_prompt)
+                if status == 200:
                     pii  = data.get("pii_redacted", [])
                     st.markdown(f"""
                     <div class="test-result-approved">
@@ -631,12 +661,8 @@ with col_right:
                         <div class="result-content" style="margin-top:6px;color:#dae3ee">{html.escape(str(data.get("llm_response","—")))}</div>
                     </div>
                     """, unsafe_allow_html=True)
-                elif resp.status_code == 403:
-                    try:
-                        detail = resp.json().get("detail", "Policy violation")
-                    except Exception:
-                        detail = resp.text
-                    
+                elif status == 403:
+                    detail = data.get("detail", "Policy violation")
                     is_hitl = "HITL" in detail
                     status_label = "🛑 PENDING HITL AUTHORIZATION" if is_hitl else "🚫 BLOCKED — 403 Forbidden"
                     color = "#d29922" if is_hitl else "#f85149"
@@ -646,12 +672,10 @@ with col_right:
                         <div class="result-content">{html.escape(str(detail))}</div>
                     </div>
                     """, unsafe_allow_html=True)
-                elif resp.status_code == 503:
+                elif status == 503:
                     st.error("Kill switch is active — all requests blocked (503)")
                 else:
-                    st.error(f"Unexpected response: {resp.status_code}")
-            except requests.ConnectionError:
-                st.error("⚠ Cannot reach API. Start uvicorn on port 8000 first.")
+                    st.error(f"Unexpected response: {status}")
             except Exception as e:
                 st.error(f"Error: {e}")
 

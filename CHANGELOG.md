@@ -13,6 +13,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Filters undo common disguises; more PII and secret types; output check covers secrets.
 - One kill switch for API, SDK and dashboard, failing closed.
 - Human review API with one-time release; dashboard controls need a password.
+- A later write no longer rewrites the head file over deleted rows, which had made the ledger read as intact again.
+- Verification holds the write lock, so it cannot read rows and head from different moments.
+- Dashboard starts again (a syntax error stopped it) and its prompt tester works without an API server.
+- Spaced-out and digit-for-letter words, more override and crisis wording, and more secret shapes are caught.
+- `/v1/intercept` refuses prompts over 20,000 characters and logs refusals made by the kill switch.
 - Demo rows only with `GOVERNANCE_DEMO=1`; packaging paths fixed; unused `config/policy.json` removed.
 
 ## [1.0.0] — 2026-05-15

@@ -14,6 +14,9 @@ def generate_health_report() -> dict:
     except Exception:
         return {"total": 0, "blocked": 0, "hitl": 0, "fairness_issues": 0, "fairness_score": 100.0}
         
+    # Review decisions and releases are ledger events, not new requests.
+    df = df[~df["action_taken"].str.startswith(("REVIEW_", "RELEASED"))]
+
     if df.empty:
         return {"total": 0, "blocked": 0, "hitl": 0, "fairness_issues": 0, "fairness_score": 100.0}
         
