@@ -18,6 +18,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Dashboard starts again (a syntax error stopped it) and its prompt tester works without an API server.
 - Spaced-out and digit-for-letter words, more override and crisis wording, and more secret shapes are caught.
 - `/v1/intercept` refuses prompts over 20,000 characters and logs refusals made by the kill switch.
+- German, Hindi (Devanagari and romanised), Spanish and French rules for forbidden terms, harmful requests, crisis messages and prompt overrides, kept per language in the policy (`security_rules.languages`). Normalisation keeps Devanagari vowel signs and folds nukta, candrabindu, accents and ß. Measured with `benchmarks/run_multilingual.py`.
 - Optional safety classifier after the rules, off by default, holding the prompt on any failure.
 - `ai-governance-ledger verify` and `repair`; a repair is explicit and recorded in the chain.
 - Harm terms match whole words, and protective phrasing such as "prevent fraud" is no longer held.

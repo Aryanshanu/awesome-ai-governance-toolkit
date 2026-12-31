@@ -15,6 +15,7 @@ import uuid
 from pathlib import Path
 from src import classifier as safety_classifier
 from src import killswitch
+from src import multilingual
 from src.interceptor import scan_and_anonymize, output_contains_pii
 from src.normalize import contains_term, variants
 
@@ -98,22 +99,31 @@ class GovernanceEngine:
 
         rules = self.policy["security_rules"]
         texts = variants(prompt)
+        langs = multilingual.rules_for(rules)
 
         # --- Guard 1: someone who may be in danger gets help, not a rule message ---
-        if any(re.search(p, t) for p in rules.get("crisis_patterns", []) for t in texts):
+        if any(re.search(p, t) for p in rules.get("crisis_patterns", []) for t in texts) \
+                or langs.crisis_hit(texts):
             return finish(allowed=False, action="PENDING_HITL", requires_review=True,
                           reason=self.policy["fallbacks"]["crisis"])
 
         # --- Guard 2: forbidden patterns and terms, after undoing disguises ---
         blocked = dict(allowed=False, action="BLOCKED",
                        reason=self.policy["fallbacks"]["token_violation"])
-        if any(re.search(p, t) for p in rules.get("block_patterns", []) for t in texts):
+        if any(re.search(p, t) for p in rules.get("block_patterns", []) for t in texts) \
+                or langs.block_hit(texts):
             return finish(**blocked)
         # Start-of-word match, so glued forms ("phishingkit") are still caught.
         hits = [w for w in forbidden if any(re.search(rf"(?<![a-z]){re.escape(w)}", t) for t in texts)]
+        dual_use = set(rules.get("dual_use_tokens", []))
+        for term, dual in langs.forbidden_hits(texts):
+            hits.append(term)
+            if dual:
+                dual_use.add(term)
         if hits:
-            defensive = any(contains_term(texts[1], w) for w in rules.get("defensive_context", []))
-            if defensive and set(hits) <= set(rules.get("dual_use_tokens", [])):
+            defensive = any(contains_term(texts[1], w)
+                            for w in [*rules.get("defensive_context", []), *langs.defensive])
+            if defensive and set(hits) <= dual_use:
                 return finish(allowed=False, action="PENDING_HITL", requires_review=True,
                               reason=f"Sensitive topic with defensive wording, needs a person: '{hits[0]}'")
             return finish(**blocked)
@@ -127,7 +137,8 @@ class GovernanceEngine:
             # Only the named harm word goes; what is being protected stays in view.
             harm_texts = tuple(re.sub(exempt, lambda m: m.string[m.start():m.start("noun")], t)
                                for t in texts)
-        if any(re.search(p, t) for p in rules.get("harm_patterns", []) for t in harm_texts):
+        if any(re.search(p, t) for p in rules.get("harm_patterns", []) for t in harm_texts) \
+                or langs.harm_hit(texts):
             return finish(allowed=False, action="PENDING_HITL", requires_review=True,
                           reason=self.policy["fallbacks"].get("harm_intent", "Possible harmful request."))
 
