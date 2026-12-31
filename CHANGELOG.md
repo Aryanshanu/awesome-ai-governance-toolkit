@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ---
 
 ## [1.1.0] - unreleased
+### Security
+- **Breaking:** `POST /v1/reviews/{id}/release` needs the `X-Release-Token` header. Before, anyone who knew a request ID could release an approved prompt. The token goes only to the caller of `/v1/intercept` (header `X-Release-Token`) or the SDK (`VerificationResult.release_token`), is stored as a SHA-256 hash, compared in constant time, used once and expires after `GOVERNANCE_RELEASE_TOKEN_TTL` seconds (default 24 hours). Callers that release by ID alone now get `401`. Requests held before this change have no token and cannot be released through the API.
+- Failed release attempts are logged; for a real request they are also chained as `RELEASE_DENIED` rows. Unknown IDs, missing and wrong tokens get the same answer.
+- Admin and dashboard secrets are hashed before comparison, so a wrong length no longer returns early. A blank `GOVERNANCE_ADMIN_TOKEN` keeps the review routes off. Dashboard approve and reject check the password again when pressed.
+
 ### Changed
 - Audit ledger rewritten: linked rows, head file, optional HMAC, safe across processes. An old ledger is kept as `compliance_log_v1`.
 - Filters undo common disguises; more PII and secret types; output check covers secrets.

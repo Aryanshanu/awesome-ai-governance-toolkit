@@ -73,15 +73,22 @@ Each row passed through version 1.0.1 and is now covered by a test in `tests/tes
 
 ## Human approval
 
-A held request returns a `Request ID`. Set `GOVERNANCE_ADMIN_TOKEN`, then:
+A held request is refused with `403` and two headers: `X-Request-ID` and `X-Release-Token`. Only the caller who sent the request gets the token; the ledger keeps its SHA-256 hash, and reviewers never see it. Keep it like a password. Set `GOVERNANCE_ADMIN_TOKEN`, then:
 
 ```bash
 ai-governance-serve
 curl -H "X-Admin-Token: $GOVERNANCE_ADMIN_TOKEN" localhost:8000/v1/reviews
 curl -X POST -H "X-Admin-Token: $GOVERNANCE_ADMIN_TOKEN" -H "Content-Type: application/json" \
      -d '{"approve": true}' localhost:8000/v1/reviews/<id>
-curl -X POST localhost:8000/v1/reviews/<id>/release     # works once
+# the original caller, once a reviewer has approved:
+curl -X POST -H "X-Release-Token: <token>" localhost:8000/v1/reviews/<id>/release
 ```
+
+- The release works once. A second call, even at the same moment, gets `409`.
+- A missing or wrong token, a token for another request, or an unknown ID all get the same `401`. Failed attempts are logged (logger `governance.release`) and, for a real request, recorded in the chain as `RELEASE_DENIED`.
+- The token expires `GOVERNANCE_RELEASE_TOKEN_TTL` seconds after the request (default 86400). After that the request cannot be released; send it again.
+- In the SDK the token is `result.release_token` on a held `Sentinel().verify(...)` result.
+- Without `GOVERNANCE_ADMIN_TOKEN`, or with a blank one, the review routes answer `503`.
 
 ## Add a safety classifier (optional)
 
