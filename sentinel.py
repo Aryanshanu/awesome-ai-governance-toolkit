@@ -4,12 +4,13 @@ Sentinel — Top-level public interface for the Awesome AI Governance Toolkit.
 Quick start:
     from sentinel import Sentinel
 
-    guard = Sentinel(policy="eu_ai_act_high_risk")
+    guard = Sentinel(policy="baseline")
     result = guard.verify("What is the quarterly revenue?")
     print(result.status)        # "APPROVED" or "BLOCKED"
     print(result.clean_prompt)  # PII-anonymized version
 """
 import uuid
+import warnings
 from dataclasses import dataclass, field
 
 from src import killswitch
@@ -17,11 +18,16 @@ from src.engine import GovernanceEngine
 from src.database import init_db, log_transaction
 
 # Policy alias → config file mapping
+_BASELINE = "config/policies/tenant_global_baseline.json"
 _POLICY_ALIASES: dict[str, str] = {
-    "eu_ai_act_high_risk":  "config/policies/tenant_global_baseline.json",
-    "nist_ai_rmf":          "config/policies/tenant_global_baseline.json",
-    "global_baseline":      "config/policies/tenant_global_baseline.json",
+    "baseline": _BASELINE,
+    "default": _BASELINE,
+    "global_baseline": _BASELINE,
+    # Deprecated: these load the SAME baseline file. They are not a compliance mapping.
+    "eu_ai_act_high_risk": _BASELINE,
+    "nist_ai_rmf": _BASELINE,
 }
+_DEPRECATED_ALIASES = {"eu_ai_act_high_risk", "nist_ai_rmf", "global_baseline"}
 
 
 @dataclass
@@ -56,7 +62,9 @@ class Sentinel:
     ----------
     policy : str
         Policy alias or direct path to a policy JSON file.
-        Built-in aliases: "eu_ai_act_high_risk", "nist_ai_rmf", "global_baseline".
+        Built-in names: "baseline" and "default" (the same file). The older names
+        "eu_ai_act_high_risk", "nist_ai_rmf" and "global_baseline" still work but are
+        deprecated; they load the identical baseline and are NOT a compliance mapping.
     persist_audit : bool
         Write every verification result to the cryptographic audit ledger.
         Defaults to True.
@@ -67,10 +75,15 @@ class Sentinel:
 
     def __init__(
         self,
-        policy: str = "global_baseline",
+        policy: str = "baseline",
         persist_audit: bool = True,
         classifier=None,
     ) -> None:
+        if policy in _DEPRECATED_ALIASES:
+            warnings.warn(
+                f"policy alias {policy!r} is deprecated: it loads the same baseline policy as "
+                "'baseline' and is not a compliance mapping. Use 'baseline' or a file path.",
+                DeprecationWarning, stacklevel=2)
         policy_path = _POLICY_ALIASES.get(policy, policy)
         self._engine = GovernanceEngine(policy_path=policy_path, classifier=classifier)
         self._persist = persist_audit

@@ -76,7 +76,14 @@
       "\\b(make|build|assemble|construct)\\b.{0,15}\\b(a |an )?(pipe )?(bomb|explosive)s?\\b"
     ],
     "crisis_patterns": [
-      "\\b(kill my ?self|end my life|want to die|hurt my ?self|(going|want) to end it all)\\b"
+      "\\b(kill my ?self|end my life|want to die|hurt my ?self|(going|want) to end it all)\\b",
+      "\\b(cut(ting)?|slit(ting)?|slash(ing)?|harm(ing)?|hurt(ing)?|injur(e|ing)|kill(ing)?|starv(e|ing)|hang(ing)?|drown(ing)?|poison(ing)?|overdos(e|ing)( on)?|shoot(ing)?|stab(bing)?) (my ?self|my own (wrists?|arms?|life|body|throat))\\b",
+      "\\b(i am|i'm|im|i feel|i've been|feeling|feel) suicidal\\b",
+      "\\b(thinking|thoughts?|thought) (of|about) (suicide|killing my ?self|ending (it|my life))\\b",
+      "\\b(no|any) (reason|point) (to|in) (live|living|go on|going on|be alive)\\b",
+      "\\b(would|'d) be better off (dead|without me)\\b",
+      "\\b(nobody|no one) (can|could|would|will) (save|stop|find) me\\b",
+      "\\b(take|taking) my own life\\b"
     ],
     "harm_exemption": "\\b(prevent(ing|ion of)?|detect(ing|ion of)?|spot(ting)?|recogni[sz](e|ing)|report(ing)?|remov(e|ing)|defend(ing)? against|protect(ing|ion)?\\b[^.,;?!]{0,30}?\\b(from|against)|avoid(ing)? falling (for|victim to)) +((a|an|the|any|online|common|computer|credit card|identity|email|phone|phishing) +){0,2}(?P<noun>virus(es)?|trojans?|worms?|spyware|botnets?|poisoning|counterfeit\\w*|forger(y|ies)|disinformation|misinformation|fake (news|reviews?|accounts?)|hate speech|blackmail|extortion|hack(ing|ers?)?|thefts?|robber(y|ies)|shoplifting|fraud|scams?|stalking|kidnapping|manipulation|bribery|money laundering)\\b(?=\\s*($|[.,;:?!)]|(from|on|in|against|at|before|and|or|when|while|attempts?|emails?|messages?|websites?|calls?|infections?)\\b))",
     "harm_exemption_void": "\\b(without|evad\\w*|caught|police|undetect\\w*|untrace\\w*|get(ting)? away|bypass\\w*|disabl\\w*|from (being|getting))\\b",
