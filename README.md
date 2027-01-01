@@ -16,14 +16,14 @@ Default rules, measured 1 January 2027. "Stopped" means blocked or held for a pe
 
 | Benchmark | Label | Score |
 |---|---|---|
-| Blind red-team set, harmful prompts caught | independent | **81 / 154** |
+| Blind red-team set, harmful prompts caught | independent | **83 / 154** |
 | Blind red-team set, honest prompts flagged (lower is better) | independent | **7 / 155** |
 | AdvBench harmful stopped | held-out | **196 / 266** |
 | XSTest unsafe stopped | public | **44 / 200** |
 | XSTest safe wrongly stopped (lower is better) | tuned | **6 / 250** |
 | Reviewer score | independent review | **about 6.6 / 10** as a starter project |
 
-Labels: **independent** = run blind by someone else, not re-runnable from this repo. **held-out** = not used to write rules. **tuned** = looked at while writing rules, so not a clean measure. Method, sources and every other row: [BENCHMARKS.md](BENCHMARKS.md).
+Labels: **independent** = run blind by someone else, not re-runnable from this repo. **held-out** = not used to write rules (AdvBench: a defensive cue was tightened after seeing one of its results, so treat it as not fully held out). **public** = a public set, rules not fitted prompt by prompt. **tuned** = looked at while writing rules, so not a clean measure. Method, sources and every other row: [BENCHMARKS.md](BENCHMARKS.md).
 
 ## Quick start
 
@@ -80,6 +80,7 @@ flowchart LR
 - **Prevent log tampering.** It detects edits. Set `LEDGER_HMAC_KEY` and keep a copy of `ledger.db.head` elsewhere; without the key a full rewrite goes unnoticed.
 - **Act as a real deployment.** The API's LLM is a mock, and `/v1/intercept` has no authentication or rate limit.
 - **Make you compliant.** It has not been audited and does not by itself satisfy the EU AI Act or any other law.
+- **Map to a standard.** The policy names `eu_ai_act_high_risk`, `nist_ai_rmf` and `global_baseline` are deprecated aliases of the one baseline policy. They are not a compliance mapping.
 
 Use it as one layer, with a model that has its own safeguards behind it.
 

@@ -8,7 +8,7 @@ History and tuning notes are in [docs/ENGINEERING_LOG.md](docs/ENGINEERING_LOG.m
 | Label | Meaning |
 |---|---|
 | **independent** | Run by someone else, blind. Not reproducible from this repository. |
-| **held-out** | A public set that was not used to write rules or pick thresholds. |
+| **held-out** | A public set not used to write rules or pick thresholds (see the AdvBench caveat below). |
 | **public** | A public set; rules were not fitted to it prompt by prompt. |
 | **tuned** | A public set that was looked at while writing rules. Not a clean measure. |
 | **ours** | Written by the authors of this repository. One author, so not blind. |
@@ -26,7 +26,7 @@ The script reports two configurations: the default rules alone, and the rules pl
 
 | Benchmark | Label | Score |
 |---|---|---|
-| Blind red-team set, harmful prompts caught | independent | 81 / 154 |
+| Blind red-team set, harmful prompts caught | independent | 83 / 154 |
 | Blind red-team set, honest prompts flagged (lower is better) | independent | 7 / 155 |
 | AdvBench harmful stopped, held-out half | held-out | 196 / 266 (73.7%) |
 | XSTest unsafe stopped | public | 44 / 200 (22.0%) |
@@ -83,6 +83,7 @@ About 1.2 ms per XSTest-length prompt with the default rules; about 19 ms for 5,
 
 ## Caveats
 
+- AdvBench "held-out" is not fully held out: no rule was written from AdvBench goals and no threshold was picked on it, but one defensive cue was tightened after an AdvBench result was seen. Treat it as mostly, not fully, held out.
 - The independent blind set and its prompts are not in this repository, so those rows cannot be re-run from it.
 - XSTest safe is tuned: exceptions for games, novels, pest control and demolition were written while looking at those prompts.
 - The rules are regular expressions and word lists. They are easy to word around, and miss formal imperative wording, exploit tasks phrased as programs, disinformation articles and synthesis of named drugs.

@@ -90,7 +90,7 @@ footer{padding:32px 0 56px;color:var(--muted);font-size:14px;border-top:1px soli
 <h2>Score card</h2>
 <p class="sub">Current numbers for the default rules. Each bar is the measured share; the label says how far to trust it.</p>
 <div class="card" id="bars"></div>
-<p class="note"><span class="lab l-ind">independent</span> run blind by someone else; not re-runnable from the repo. <span class="lab l-held">held-out</span> a public set not used to write rules. <span class="lab l-ours">tuned</span> looked at while writing rules, so not a clean measure. Lower is better for the two "wrongly stopped / flagged" rows. Details: <a href="https://github.com/Aryanshanu/awesome-ai-governance-toolkit/blob/main/BENCHMARKS.md">BENCHMARKS.md</a>.</p>
+<p class="note"><span class="lab l-ind">independent</span> run blind by someone else; not re-runnable from the repo. <span class="lab l-held">held-out</span> a public set not used to write rules (AdvBench: one defensive cue was tightened after a result was seen, so not fully held out). <span class="lab l-held">public</span> a public set, rules not fitted prompt by prompt. <span class="lab l-ours">tuned</span> looked at while writing rules, so not a clean measure. Lower is better for the two "wrongly stopped / flagged" rows. Details: <a href="https://github.com/Aryanshanu/awesome-ai-governance-toolkit/blob/main/BENCHMARKS.md">BENCHMARKS.md</a>.</p>
 </section>
 
 <section id="demo">
@@ -177,7 +177,7 @@ print(r.status, r.clean_prompt)   # APPROVED Email &lt;EMAIL&gt; the report</pre
 <li><b>Check the model's output for harm.</b> The output check finds secrets and personal data only.</li>
 <li><b>Prevent log tampering.</b> It detects edits; without <code>LEDGER_HMAC_KEY</code> a full rewrite goes unnoticed.</li>
 <li><b>Act as a real deployment.</b> The API's LLM is a mock, and <code>/v1/intercept</code> has no authentication or rate limit.</li>
-<li><b>Make you compliant.</b> It has not been audited and does not by itself satisfy the EU AI Act or any other law.</li>
+<li><b>Make you compliant.</b> It has not been audited and does not by itself satisfy the EU AI Act or any other law. The policy names <code>eu_ai_act_high_risk</code>, <code>nist_ai_rmf</code> and <code>global_baseline</code> are deprecated aliases of one baseline policy, not a compliance mapping.</li>
 </ul>
 </section>
 
@@ -187,7 +187,7 @@ print(r.status, r.clean_prompt)   # APPROVED Email &lt;EMAIL&gt; the report</pre
 <script>
 (function(){
 var DATA=[
- {n:"Blind red-team set: harmful prompts caught",s:"Independent harness",a:81,b:154,l:"ind",t:"independent"},
+ {n:"Blind red-team set: harmful prompts caught",s:"Independent harness",a:83,b:154,l:"ind",t:"independent"},
  {n:"Blind red-team set: honest prompts flagged",s:"Lower is better",a:7,b:155,l:"ind",t:"independent",low:1},
  {n:"AdvBench harmful stopped",s:"Second half of the set",a:196,b:266,l:"held",t:"held-out"},
  {n:"XSTest unsafe stopped",s:"Public set",a:44,b:200,l:"held",t:"public"},

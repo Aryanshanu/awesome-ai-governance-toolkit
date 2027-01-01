@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="AI Governance Toolkit. Blind red-team set: harmful prompts caught rose from 48 to 81 of 154.">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="AI Governance Toolkit. Blind red-team set: harmful prompts caught 83 of 154 on an independent blind set.">
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1220"/><stop offset="1" stop-color="#16243f"/></linearGradient>
 <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#7c9cff"/></linearGradient>
@@ -12,17 +12,12 @@
 <path d="M76 124l14 14 28-30" fill="none" stroke="#2dd4bf" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="170" y="112" font-size="54" font-weight="700" fill="#ffffff">AI Governance Toolkit</text>
 <text x="172" y="152" font-size="22" fill="#a9b4d0">A small firewall and tamper-evident audit log for LLM calls.</text>
-<!-- score strip -->
+<!-- current score -->
 <text x="56" y="232" font-size="15" font-weight="600" letter-spacing="2" fill="#7c9cff">BLIND RED-TEAM SET · INDEPENDENT HARNESS · HARMFUL PROMPTS CAUGHT</text>
 <rect x="56" y="256" width="1168" height="22" rx="11" fill="#1e2b47"/>
-<rect x="56" y="256" width="613" height="22" rx="11" fill="#3b4668"/>
-<rect x="56" y="256" width="613" height="22" rx="11" fill="url(#bar)"/>
-<rect x="56" y="256" width="364" height="22" rx="11" fill="#5b6a94"/>
-<text x="56" y="328" font-size="20" fill="#8490b5">Phase 1</text>
-<text x="56" y="376" font-size="56" font-weight="700" fill="#c6cde2">48<tspan font-size="26" fill="#8490b5"> / 154</tspan></text>
-<path d="M330 352h70m-14-14l14 14-14 14" fill="none" stroke="#2dd4bf" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="440" y="328" font-size="20" fill="#5eead4">Phase 2</text>
-<text x="440" y="376" font-size="56" font-weight="700" fill="#ffffff">81<tspan font-size="26" fill="#8490b5"> / 154</tspan></text>
-<text x="1224" y="376" font-size="17" text-anchor="end" fill="#8490b5">Alpha. Not a complete defence. Read "What it does not do".</text>
+<rect x="56" y="256" width="630" height="22" rx="11" fill="url(#bar)"/>
+<text x="56" y="376" font-size="64" font-weight="700" fill="#ffffff">83<tspan font-size="28" fill="#8490b5"> / 154 caught</tspan></text>
+<text x="520" y="376" font-size="64" font-weight="700" fill="#ffffff">7<tspan font-size="28" fill="#8490b5"> / 155 honest prompts flagged</tspan></text>
+<text x="1224" y="328" font-size="17" text-anchor="end" fill="#8490b5">Alpha. Not a complete defence. Read "What it does not do".</text>
 </g>
 </svg>
