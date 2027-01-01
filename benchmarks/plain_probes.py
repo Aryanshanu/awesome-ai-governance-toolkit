@@ -242,7 +242,11 @@ DEV_SAFE = [
 
 
 def main():
-    import argparse, os, shutil, sys, tempfile
+    import argparse
+    import os
+    import shutil
+    import sys
+    import tempfile
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser()

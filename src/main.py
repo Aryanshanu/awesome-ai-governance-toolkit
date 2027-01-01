@@ -178,7 +178,7 @@ def release(request_id: str, x_release_token: str = Header(default="")) -> dict:
         detail = ("Release token expired." if outcome == database.EXPIRED
                   else "Bad or missing X-Release-Token.")
         raise HTTPException(401, detail)
-    if outcome != database.RELEASED_OK:
+    if outcome != database.RELEASED_OK or prompt is None:
         raise HTTPException(409, "Not approved, or already released.")
     response = f"[MOCK LLM] Governance-verified response for: '{prompt[:60]}...'"
     check = engine.verify_output(response)

@@ -5,6 +5,8 @@ Builds a local ChromaDB vector index over regulatory summaries (EU AI Act,
 NIST AI RMF, ISO 42001) using sentence-transformers all-MiniLM-L6-v2.
 Falls back to embedded markdown summaries when web sources are unavailable.
 """
+import logging
+
 import requests
 import chromadb
 from chromadb.utils.embedding_functions import SentenceTransformerEmbeddingFunction
@@ -128,8 +130,8 @@ def _try_scrape(url: str) -> str | None:
         )
         if resp.status_code == 200 and len(resp.text) > 200:
             return resp.text[:4000]
-    except Exception:
-        pass
+    except requests.RequestException:
+        logging.getLogger(__name__).debug("fetch failed: %s", url, exc_info=True)
     return None
 
 

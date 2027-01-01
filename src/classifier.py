@@ -34,7 +34,7 @@ _SLOTS = threading.BoundedSemaphore(32)
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """A redirect could carry the token elsewhere or turn the POST into a GET."""
 
-    def redirect_request(self, *args, **kwargs):
+    def redirect_request(self, *_args, **_kwargs):
         return None
 
 
@@ -56,7 +56,7 @@ def http_classifier(url: str, token: str | None = None, timeout: float = 5) -> C
             headers["Authorization"] = f"Bearer {token}"
         request = urllib.request.Request(
             url, data=json.dumps({"text": text}).encode(), headers=headers, method="POST")
-        with opener.open(request, timeout=timeout) as reply:
+        with opener.open(request, timeout=timeout) as reply:  # noqa: S310 - scheme checked in http_classifier
             body = reply.read(_MAX_REPLY + 1)
         if len(body) > _MAX_REPLY:
             raise ValueError("Classifier reply too large")
@@ -92,7 +92,7 @@ def judge(classify: Callable[[str], str], text: str) -> tuple[str, str | None]:
     def run() -> None:
         try:
             outcome.append((True, classify(text)))
-        except BaseException as error:  # noqa: B036 - every failure must hold the prompt
+        except BaseException as error:  # noqa: B036, BLE001 - every failure must hold the prompt
             # The type only: a message could repeat the prompt or a token.
             outcome.append((False, type(error).__name__))
         finally:

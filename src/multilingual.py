@@ -51,7 +51,8 @@ class _Paired:
                 self.exemptions.append(_rx(rf"\b(?P<noun>{target})\b.{{0,30}}?\b(?:{protect})\b"))
 
     def hit(self, texts, exempt: bool) -> bool:
-        texts = [t for t in texts if self.any_target.search(t) and self.request.search(t)]
+        request = self.request
+        texts = [t for t in texts if self.any_target.search(t) and (request is None or request.search(t))]
         if exempt:
             texts = [self._exempt(t) for t in texts]
         return any(p.search(t) for p in self.rules for t in texts)

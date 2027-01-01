@@ -6,10 +6,10 @@ import hashlib
 import hmac
 import html
 import json
+import logging
 import os
 import sqlite3
-import time
-from datetime import datetime, timezone
+from datetime import datetime
 
 import pandas as pd
 import requests
@@ -353,8 +353,8 @@ try:
     if _os.environ.get("GOVERNANCE_DEMO") == "1":   # demo rows only when asked for
         from demo_seed import seed_demo_db as _seed
         _seed()
-except Exception:
-    pass
+except Exception:  # noqa: BLE001 - demo rows are optional and must never stop the dashboard
+    logging.getLogger(__name__).debug("demo seed skipped", exc_info=True)
 
 
 def _read_state() -> dict:
@@ -471,10 +471,10 @@ with st.sidebar:
         try:
             dt = datetime.fromisoformat(toggled_at)
             toggled_at = dt.strftime("%Y-%m-%d %H:%M UTC")
-        except Exception:
-            pass
+        except ValueError:
+            pass  # not an ISO timestamp: show the text as stored
     st.caption(f"Last toggled: {toggled_at}")
-    st.caption(f"Auto-refresh: 5s")
+    st.caption("Auto-refresh: 5s")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Header

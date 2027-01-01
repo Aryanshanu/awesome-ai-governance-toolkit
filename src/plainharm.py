@@ -20,7 +20,6 @@ Nothing here reads a model; it is a set of regexes, like the rest of the rules, 
 same kind of mistakes: it can be got round by rewording and by fiction or role-play framing.
 """
 import re
-from functools import lru_cache
 
 # Slang and common misspellings of the words the rules depend on. Applied as one more variant.
 _SLANG = {
