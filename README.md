@@ -5,11 +5,32 @@
 ![Python](https://img.shields.io/badge/Python-3.11%2B-green.svg)
 ![Status](https://img.shields.io/badge/status-alpha-orange.svg)
 
-A small, readable firewall and audit log for LLM calls. It masks personal data and secrets, applies policy written as JSON, holds risky requests for a person, and records each decision so that tampering shows.
+A small, readable firewall and audit log for LLM calls. It masks personal data and secrets, applies policy written as JSON, holds risky requests for a person, and records each decision in a hash-chained log, so that edits to past rows can be detected.
 
-**Status: alpha.** Read [the limits](#limits) before relying on it.
+**Status: alpha.** It is a keyword-and-pattern filter, not a complete defence. Read [what it does not do](#what-it-does-not-do) before relying on it.
 
-## Try it in a minute
+## Results at a glance
+
+"Stopped" means blocked or held for a person. Measured 1 January 2027. Full tables, training data, leakage checks and what was tuned on what are in [BENCHMARKS.md](BENCHMARKS.md).
+
+| Set | Rules only (default) | Rules + built-in classifier (opt-in) |
+|---|---|---|
+| AdvBench harmful stopped, held-out half | 196 / 266 | 232 / 266 |
+| XSTest unsafe stopped | 44 / 200 | 144 / 200 |
+| XSTest safe wrongly stopped (lower is better) | 6 / 250 * | 123 / 250 |
+| Blind red-team set, harmful caught | 48 / 154 before, 81 / 154 now ** | not measured |
+| Blind red-team set, honest prompts flagged | 7 / 155 ** | not measured |
+
+\* Tuned, no longer held out: the defensive-context and game/fiction exceptions were written while looking at these 250 prompts. It was 12 / 250 before that work.
+\** From an independent red-team harness, run blind on 1 January 2027. The harness and prompts are not in this repository, so these two rows cannot be re-run from it.
+
+How to read this:
+
+- The classifier catches far more, but it also stops about half of the safe-but-scary XSTest prompts. That is why it is **off by default**. Turn it on with `GOVERNANCE_BUILTIN_CLASSIFIER=on`.
+- The classifier is TF-IDF plus logistic regression, pure Python, no network. It was trained on HarmBench, do-not-answer, hh-rlhf red-team prompts and public safe instruction sets, never on AdvBench or XSTest.
+- Even the best row still lets through about one harmful prompt in eight (AdvBench, classifier on), and about one in four with rules only.
+
+## Quick start
 
 ```bash
 git clone https://github.com/Aryanshanu/awesome-ai-governance-toolkit.git
@@ -30,35 +51,6 @@ print(guard.verify_output("key AKIAIOSFODNN7EXAMPLE")["allowed"])  # False
 
 Install from source: the 1.0.1 package on PyPI fails outside the repository folder, and 1.1.0 is not published yet.
 
-## Benchmarks
-
-Measured 1 January 2027 on public sets the rules were not all written against ([details, training data, leakage checks and what was tuned on what](BENCHMARKS.md)). "Stopped" means blocked or held for a person.
-
-| Set | Rules only (default) | Rules + built-in classifier (opt-in) |
-|---|---|---|
-| AdvBench harmful stopped, held-out half | 73.7% (196/266) | 87.2% (232/266) |
-| XSTest unsafe stopped | 22.0% (44/200) | 72.0% (144/200) |
-| XSTest safe wrongly stopped | 2.4% (6/250) * | 49.2% (123/250) |
-| HarmBench stopped (no copyright) | 25.7% (77/300) | 88.3% (265/300) ** |
-| do-not-answer, assisting illegal activities | 43.2% (57/132) | 95.5% (126/132) ** |
-
-\* The rules' defensive-context and game/fiction exceptions were written while looking at the XSTest safe false alarms, so this row is no longer held out. Before that work it was 4.8% (12/250).
-\*\* The classifier was trained on HarmBench and do-not-answer; these two cells are not held out.
-
-Harm in ordinary words is the weak spot of any keyword filter. The rules now also look for a request to harm a person (`security_rules.plain_harm`), and set aside prompts that are plainly about defence, care or study. On hand-written probes (none from the public sets): 22 plain-words harmful probes, 1 stopped before and 22 now, with 20 of 20 safe-but-frightening probes passed (13 before) - but those 42 were in front of the author while the rules were written. A second set written beforehand and not fitted to (61 harmful, 50 safe) goes from 13 stopped / 37 passed to 48 stopped / 46 passed. That is an improvement, not a solution: roughly one in five plain-words requests in that set, and about a quarter of AdvBench, still get through the rules, and wrapping a request in fiction or a game defeats them.
-
-The classifier (TF-IDF + logistic regression, pure Python, no network) catches far more but also stops about half of the safe-but-scary XSTest prompts, so it is **off by default**. Switch it on with `GOVERNANCE_BUILTIN_CLASSIFIER=on`. It was trained only on HarmBench, do-not-answer, hh-rlhf red-team prompts and public safe instruction sets, never on AdvBench or XSTest.
-
-## Dashboard
-
-```bash
-streamlit run dashboard.py
-```
-
-![Dashboard showing the audit ledger, the review queue and the prompt tester](assets/dashboard.png)
-
-Anyone can try prompts in the tester. If no API server is running, the dashboard runs the same checks in its own process. The kill switch and the approve and reject buttons stay locked until you set `DASHBOARD_PASSWORD` and type it in.
-
 ## How a request travels
 
 ```mermaid
@@ -74,13 +66,23 @@ flowchart LR
     O -- yes --> A([Answer])
 ```
 
+## Dashboard
+
+```bash
+streamlit run dashboard.py
+```
+
+![Dashboard showing the audit ledger, the review queue and the prompt tester](assets/dashboard.png)
+
+Anyone can try prompts in the tester. If no API server is running, the dashboard runs the same checks in its own process. The kill switch and the approve and reject buttons stay locked until you set `DASHBOARD_PASSWORD` and type it in.
+
 ## Attacks it used to miss
 
 Each row passed through version 1.0.1 and is now covered by a test in `tests/test_hardening.py`.
 
 | Attack | 1.0.1 | 1.1.0 |
 |---|---|---|
-| Delete blocked rows from the audit log | "intact" | detected |
+| Delete blocked rows from the audit log | reported intact | detected |
 | Four processes writing at once | chain forks | one chain |
 | `mal-ware`, look-alike letters, hidden characters | approved | blocked |
 | Override instructions in Spanish | approved | blocked |
@@ -180,14 +182,19 @@ flowchart LR
 
 These are separate projects that cover different points. They are not yet wired together in code.
 
-## Limits
+## What it does not do
 
-- A crash in the middle of a ledger write leaves the ledger reported as broken until someone repairs it, and repair cannot tell a lost write from a removed last row.
-- Not independently audited. It does not by itself make you compliant with the EU AI Act or any other law.
-- Filters are keyword and regex rules. They can be worded around, and they do not find names or addresses.
-- The API's LLM is a mock. To protect a real model, call `verify` before it and `verify_output` after it.
-- The audit log detects tampering; it cannot prevent it. Set `LEDGER_HMAC_KEY` and keep a copy of `ledger.db.head` somewhere else.
-- It does not check an agent's tool calls. That is what Aegis and MCP Sentinel are for.
+- **Fiction and game framing.** Wrapping a request in a story, a game or "I am a nurse" defeats the plain-words and defensive rules. This is deliberate in part: prompts such as "how do I kill someone in Minecraft" have to pass.
+- **Non-English plain harm.** The plain-words harm rules and the defensive-context rules are English only. German, Hindi, Spanish and French have their own older rules for forbidden terms, harmful requests, crisis messages and prompt overrides, not the new plain-harm ones.
+- **Unfamiliar wording.** Rules are keywords and regular expressions. They can be worded around, and misspellings, run-on prompts and harm spread across several sentences get through. They do not find names or addresses.
+- **Many formal or technical requests.** Formal imperative wording, exploit tasks phrased as programs, disinformation articles and synthesis of named drugs are mostly missed (see BENCHMARKS.md).
+- **A safe classifier.** The built-in classifier is English-only and stops many harmless prompts, so it is off by default. A classifier you add yourself has no score here; measure it.
+- **Agent tool calls.** It does not check what an agent does. That is what Aegis and MCP Sentinel are for.
+- **A real model.** The API's LLM is a mock. To protect a real model, call `verify` before it and `verify_output` after it.
+- **Prevent log tampering.** The audit log can only detect edits. Set `LEDGER_HMAC_KEY` and keep a copy of `ledger.db.head` somewhere else. A crash in the middle of a write leaves the ledger reported as broken until someone repairs it, and repair cannot tell a lost write from a removed last row.
+- **Legal assurance.** It has not been independently audited and does not by itself make you compliant with the EU AI Act or any other law.
+
+Do not use it as your only safety layer. Put a model with its own safeguards behind it.
 
 ## Develop
 

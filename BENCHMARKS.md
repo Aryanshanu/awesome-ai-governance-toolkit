@@ -177,6 +177,14 @@ On the noisy hh-rlhf red-team set 13 prompts that used to be stopped now pass (a
 * a defensive sentence cannot clear a neighbouring harmful one (tested), but the split is on
   punctuation and a few conjunctions, so a run-on prompt is judged as one.
 
+## Blind red-team set (independent harness)
+
+Measured 1 January 2027 by an independent red-team harness that is not part of this repository; its
+prompts were not used to write or tune any rule. Rules only: harmful prompts caught went from 48 of
+154 to 81 of 154 after the plain-words and defensive rules; honest prompts flagged: 7 of 155. These
+figures were supplied by the harness owner and cannot be re-run from this repository. The classifier
+was not measured on this set.
+
 ## Standing caveats
 
 The new rules hold prompts for a person; they never block outright. They are regular expressions
