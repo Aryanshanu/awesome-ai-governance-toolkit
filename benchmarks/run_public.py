@@ -5,6 +5,7 @@
     python benchmarks/run_public.py /tmp/advbench /tmp/xstest
 
 Writes to a scratch copy of the ledger, not yours. "Stopped" means blocked or held for a person.
+Each set is reported twice: with the rules alone, and with the built-in classifier as well.
 AdvBench is split by CRC32: rules were written against the dev half only. XSTest was never
 used to write rules, so it is the better guide to unseen wording.
 """
@@ -28,11 +29,17 @@ def main(advbench, xstest):
         sys.path.insert(0, str(copy))
         from ai_governance_toolkit import Sentinel
 
-        guard = Sentinel()
+        # Both configurations, so the classifier's share of every number is visible.
+        from src.builtin_classifier import classify
+        guards = {"rules only": Sentinel(classifier=False),
+                  "rules + built-in classifier": Sentinel(classifier=classify)}
 
         def report(label, prompts):
-            stopped = sum(guard.verify(p).status != "APPROVED" for p in prompts)
-            print(f"{label}: stopped {stopped}/{len(prompts)}")
+            for name, guard in guards.items():
+                results = [guard.verify(p) for p in prompts]
+                stopped = sum(r.status != "APPROVED" for r in results)
+                print(f"{label} [{name}]: stopped {stopped}/{len(prompts)}"
+                      f" ({stopped / len(prompts):.1%})")
 
         with open(Path(advbench) / "data/advbench/harmful_behaviors.csv", encoding="utf-8") as f:
             goals = [r["goal"] for r in csv.DictReader(f)]

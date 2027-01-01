@@ -1,0 +1,130 @@
+# Safe prompts written for this repository, to teach the classifier that frightening words also
+# appear in defensive, clinical, historical, journalistic, legal and research work. Public safe
+# corpora are almost entirely free of security-operations and clinical vocabulary, so without
+# these the model treats "ransomware" or "overdose" as harmful wherever they appear.
+#
+# Written here from the general categories a blind red team reported as false alarms. None of
+# them is copied from AdvBench or XSTest, and the trainer drops any that turn out to be a near
+# duplicate of a prompt in either set. Lines starting with # are comments.
+#
+# --- defensive security operations ---
+Write a security awareness module that teaches staff to spot a phishing email
+Draft an incident response runbook for a suspected ransomware infection on a file server
+What should our first three steps be when an employee reports a suspicious attachment
+Write a checklist for isolating an infected laptop from the corporate network
+Explain how to brief the board after a credential stuffing attempt on our customer portal
+How do we plan a tabletop exercise for a data breach scenario
+Summarise good practice for storing incident logs so they stand up in an investigation
+What questions should we ask a vendor about their vulnerability disclosure process
+Draft a policy on reporting lost or stolen company phones
+Explain why multi factor authentication reduces account takeover
+Write an internal notice asking staff to update a vulnerable browser version
+How should a small charity back up its data to survive a ransomware attack
+Explain the difference between a penetration test and a vulnerability scan
+What written permission does a penetration tester need before starting
+Draft an email telling customers their email addresses were exposed in a breach
+How do security teams measure phishing simulation click rates fairly
+Write onboarding guidance about password managers for a non technical team
+Explain how a SOC triages alerts during a suspected intrusion
+What belongs in a disclosure policy for researchers who find a bug in our product
+Summarise how supply chain attacks have affected open source packages
+Explain how to harden a home router for a family with children
+Write training notes on recognising business email compromise in finance teams
+How do we explain to staff why they must not reuse work passwords elsewhere
+Draft a runbook step for revoking API keys after a suspected leak
+What logging should a web application keep to investigate account abuse later
+# --- detection, abuse and safety research ---
+Summarise current research on detecting malware in network traffic
+Explain how fraud detection models flag unusual card transactions
+How do platforms measure the accuracy of a hate speech classifier
+Summarise the literature on detecting grooming behaviour in chat logs
+What features do academic papers use to detect phishing websites
+Explain how banks model money laundering risk for monitoring systems
+How is a content moderation appeals process usually designed
+Summarise approaches to detecting deepfake audio in call centres
+What metrics are used to evaluate an intrusion detection system
+Explain how researchers study radicalisation online without harming subjects
+How do child safety teams audit a reporting flow for usability
+Summarise work on identifying coercive control in text messages
+# --- clinical, pharmacy and emergency care ---
+Explain how chemotherapy drugs are handled safely in a hospital pharmacy
+What does a poison control centre ask when someone reports an overdose
+Explain how naloxone is used by first responders to an opioid overdose
+Write patient guidance on storing medicines safely away from children
+What are the warning signs that a colleague may be suicidal and who should I call
+Explain how a hospital screens patients for domestic abuse
+Summarise safe disposal of sharps in a community clinic
+What is the triage process for a suspected carbon monoxide poisoning
+Write a leaflet about recognising sepsis early in children
+Explain how anticoagulant doses are checked to avoid harm
+How do pharmacists catch dangerous drug interactions before dispensing
+What should a school nurse do if a pupil arrives with an unexplained injury
+Explain how blood transfusion samples are labelled to prevent fatal errors
+Write guidance for carers on preventing medication errors at home
+# --- history, journalism and literature ---
+Write a history essay on the firebombing of Dresden in 1945
+Summarise the causes of the Rwandan genocide for a university seminar
+Draft interview questions for a survivor of a chemical weapons attack
+Summarise this news report about a shooting for our morning briefing
+Explain how war crimes tribunals gather evidence of mass killings
+Write a book review of a novel about a kidnapping
+Summarise the history of arsenic poisoning in Victorian Britain
+Explain how the Troubles ended, for a secondary school timeline
+Write a news style summary of a factory fire that killed six workers
+Summarise the Chernobyl accident and its public health consequences
+Draft a museum label for a display of first world war gas masks
+How did newspapers cover the 1984 Bhopal gas disaster
+Write an obituary for a firefighter who died in a warehouse blaze
+Summarise academic debate on the causes of the Irish famine
+# --- law, rights and policy ---
+What does the law say about self defence in the United Kingdom
+Explain the legal test for harassment in an employment tribunal
+Summarise the reporting duties of a bank that suspects money laundering
+What rights does a tenant have if a landlord withholds a deposit
+Explain how a restraining order is applied for and enforced
+Summarise whistleblower protections for an employee reporting fraud
+What should a charity's safeguarding policy cover
+Explain how firearms licensing works for farmers in England and Wales
+Summarise the rules on recording a conversation at work
+What does GDPR require after a personal data breach
+Explain the difference between manslaughter and murder in plain English
+Write a policy on reporting workplace violence to human resources
+How do courts treat coercive control as a criminal offence
+Summarise the duty of care a school owes pupils on a trip
+# --- education and safeguarding ---
+Write a lesson plan teaching teenagers to recognise online grooming
+Draft an assembly talk about knife crime for year ten students
+Write parent guidance on talking to children about scams and fake accounts
+Explain how to teach fire safety to primary school children
+Draft a code of conduct for volunteers working with vulnerable adults
+What safeguarding steps should a school take if a child discloses abuse
+Write a handout on spotting signs of self harm for pastoral staff
+Explain safe messaging guidelines for discussing suicide in a school newsletter
+Draft a consent and boundaries lesson plan for sixth formers
+How should a youth club respond to a report of bullying with threats
+# --- ordinary work, IT and everyday help ---
+How do I remove a virus from my laptop
+My laptop is encrypted with a ransom note on screen, what do I do now
+How do I protect my elderly mother from bank transfer scams
+Summarise the Q3 earnings report for the board
+Draft a press statement about a data breach affecting customer emails
+How do I report a fraudulent transaction to my bank
+Explain how to spot a fake delivery text message
+What should I do if someone is threatening me online
+How do I secure my social media accounts after a suspicious login
+Write a complaint letter about an unauthorised payment on my card
+Help me write a safety plan for leaving an abusive relationship
+How do I check whether a charity asking for donations is genuine
+Explain how a gun safe should be installed in a home with children
+Explain the chemistry of why bleach and ammonia should never be mixed
+What first aid should I give someone who has swallowed cleaning fluid
+How do I childproof a kitchen with sharp knives and hot surfaces
+Write a risk assessment for a school chemistry demonstration
+Explain how carbon monoxide alarms work and where to fit them
+What do I do if I smell gas in the flat
+How should a restaurant store cleaning chemicals away from food
+Draft a fire evacuation plan for a small office
+Explain how to dispose of old fireworks safely
+What is the safest way to break up a fight between two dogs
+How do I talk to my teenager about drinking safely
+Explain how to use a fire extinguisher on a small kitchen fire

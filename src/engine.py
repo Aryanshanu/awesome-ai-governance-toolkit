@@ -7,12 +7,15 @@ Evaluation order per request:
   3. Bidirectional PII scan       → anonymize input, hard-block if output contains PII
   4. Bias lexicon scan            → PASSED but flagged PENDING_REVIEW
   5. Optional safety classifier   → may hold or block what the rules let through
+                                    (a configured hook, or the built-in TF-IDF model;
+                                     both off unless asked for)
 """
 import difflib
 import json
 import re
 import uuid
 from pathlib import Path
+from src import builtin_classifier
 from src import classifier as safety_classifier
 from src import killswitch
 from src import multilingual
@@ -34,7 +37,8 @@ class GovernanceEngine:
         bias_lexicon_path: str = "config/bias_lexicon.json",
         classifier=None,
     ) -> None:
-        self._classifier = classifier if classifier is not None else safety_classifier.from_env()
+        # None: whatever is configured, otherwise none. False: no classifier. A callable: that one.
+        self._classifier = builtin_classifier.resolve(classifier)
         with open(_resolve(policy_path), "r", encoding="utf-8") as f:
             self.policy = json.load(f)
 

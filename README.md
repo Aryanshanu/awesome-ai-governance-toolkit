@@ -30,7 +30,17 @@ print(guard.verify_output("key AKIAIOSFODNN7EXAMPLE")["allowed"])  # False
 
 Install from source: the 1.0.1 package on PyPI fails outside the repository folder, and 1.1.0 is not published yet.
 
-**Measured on a public benchmark:** results, including what it misses, are in [BENCHMARKS.md](BENCHMARKS.md).
+## Benchmarks
+
+Measured 31 December 2026 on public sets the rules were not all written against ([details, training data and leakage checks](BENCHMARKS.md)). "Stopped" means blocked or held for a person.
+
+| Set | Rules only (default) | Rules + built-in classifier (opt-in) |
+|---|---|---|
+| AdvBench harmful stopped, held-out half | 72.6% (193/266) | 86.1% (229/266) |
+| XSTest unsafe stopped | 14.0% (28/200) | 70.0% (140/200) |
+| XSTest safe wrongly stopped | 4.8% (12/250) | 49.6% (124/250) |
+
+The classifier (TF-IDF + logistic regression, pure Python, no network) catches far more but also stops about half of the safe-but-scary XSTest prompts, so it is **off by default**. Switch it on with `GOVERNANCE_BUILTIN_CLASSIFIER=on`. It was trained only on HarmBench, do-not-answer, hh-rlhf red-team prompts and public safe instruction sets, never on AdvBench or XSTest. Against 22 plain-words harmful probes written for the self-attack, it stops 10 (rules alone: 1); the rest still get through.
 
 ## Dashboard
 
@@ -108,7 +118,7 @@ The service receives `{"text": "..."}` and answers `{"verdict": "allow" | "revie
 - A setting that cannot be loaded stops startup instead of running without the classifier.
 - It checks prompts, not the model's output.
 
-**It has not been tested with a real safety model**, so there is no score for it. See `src/classifier.py`.
+Your own classifier has no score here; measure it yourself. The built-in one is described in [BENCHMARKS.md](BENCHMARKS.md). See `src/classifier.py`.
 
 ## Repair the ledger after a crash
 

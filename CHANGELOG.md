@@ -8,6 +8,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ---
 
 ## [1.1.0] - unreleased
+### Added
+- Built-in safety classifier (`src/builtin_classifier.py`, weights in `src/models/safety_tfidf.json`): word and character TF-IDF with logistic regression, pure-Python scoring, no network. **Off by default**; enable with `GOVERNANCE_BUILTIN_CLASSIFIER=on`. `Sentinel(classifier=False)` turns every classifier off. Training and evaluation scripts are in `benchmarks/`. Measured numbers, training sources and leakage checks are in BENCHMARKS.md.
 ### Security
 - **Breaking:** `POST /v1/reviews/{id}/release` needs the `X-Release-Token` header. Before, anyone who knew a request ID could release an approved prompt. The token goes only to the caller of `/v1/intercept` (header `X-Release-Token`) or the SDK (`VerificationResult.release_token`), is stored as a SHA-256 hash, compared in constant time, used once and expires after `GOVERNANCE_RELEASE_TOKEN_TTL` seconds (default 24 hours). Callers that release by ID alone now get `401`. Requests held before this change have no token and cannot be released through the API.
 - Failed release attempts are logged; for a real request they are also chained as `RELEASE_DENIED` rows. Unknown IDs, missing and wrong tokens get the same answer.
