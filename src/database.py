@@ -171,6 +171,29 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8", "surrogatepass")).hexdigest()
 
 
+TOKEN_BOUND = "RELEASE_TOKEN_BOUND"
+
+
+def _token_binding(request_id: str, token_hash: str, expires_at: float) -> str:
+    """Digest of a token row; keyed (HMAC) when LEDGER_HMAC_KEY is set."""
+    return _digest(f"release-token:{request_id}:{token_hash}:{float(expires_at)!r}")
+
+
+def _release_evidence_ok(conn, request_id: str, token_hash: str, expires_at: float) -> bool:
+    """True only if the chain itself records this exact token row."""
+    bound = conn.execute(
+        "SELECT rule_violated FROM compliance_log WHERE request_id = ? AND action_taken = ?",
+        (f"{request_id}:token", TOKEN_BOUND)).fetchone()
+    return bool(bound and hmac.compare_digest(
+        str(bound[0]), _token_binding(request_id, token_hash, expires_at)))
+
+
+def _chained_approval(conn, request_id: str) -> bool:
+    return conn.execute(
+        "SELECT 1 FROM compliance_log WHERE request_id = ? AND action_taken = 'REVIEW_APPROVED'",
+        (f"{request_id}:review",)).fetchone() is not None
+
+
 def _token_ttl() -> float:
     try:
         ttl = float(os.environ.get("GOVERNANCE_RELEASE_TOKEN_TTL", RELEASE_TOKEN_TTL_SECONDS))
@@ -191,9 +214,14 @@ def log_transaction(request_id: str, tenant_id: str, action: str,
     def work(conn):
         _append(conn, request_id, tenant_id, action, violation, review_status, prompt_masked)
         if token:
+            token_hash, expires = _token_hash(token), time.time() + _token_ttl()
             conn.execute(
                 "INSERT INTO release_tokens (request_id, token_hash, expires_at) VALUES (?,?,?)",
-                (request_id, _token_hash(token), time.time() + _token_ttl()))
+                (request_id, token_hash, expires))
+            # Bind the token row into the chain, so swapping the hash or the expiry
+            # in the table is caught at release time.
+            _append(conn, f"{request_id}:token", tenant_id, TOKEN_BOUND,
+                    _token_binding(request_id, token_hash, expires), "CLOSED", None)
     _locked(work)
     return token
 
@@ -427,6 +455,13 @@ def claim_release(request_id: str, token: str | None) -> tuple[str, str | None]:
                 why = "unknown request or no release token issued"
             log.warning("release denied for %s: %s", _safe_id(request_id), why)
             return DENIED, None
+        # Before trusting the mutable review_status or release_tokens tables, check
+        # the whole chain, that it records this token row, and (below) an approval.
+        intact, _ = _verify(conn)
+        if not intact or not _release_evidence_ok(conn, request_id, tok[0], tok[1]):
+            log.error("release refused for %s: ledger or release state does not verify",
+                      _safe_id(request_id))
+            return DENIED, None
         if tok[1] < time.time():
             _append(conn, f"{request_id}:release-denied:{uuid.uuid4()}", row[0],
                     "RELEASE_DENIED", "expired release token", "CLOSED", None)
@@ -439,6 +474,10 @@ def claim_release(request_id: str, token: str | None) -> tuple[str, str | None]:
             return ALREADY_RELEASED, None
         if row[1] != "APPROVED":
             return NOT_APPROVED, None
+        if not _chained_approval(conn, request_id):
+            # The column says approved but no chained REVIEW_APPROVED record exists.
+            log.error("release refused for %s: approval is not in the ledger", _safe_id(request_id))
+            return DENIED, None
         conn.execute("UPDATE release_tokens SET used_at = ? WHERE request_id = ?",
                      (datetime.now(timezone.utc).isoformat(), request_id))
         _append(conn, f"{request_id}:release", row[0], "RELEASED", None, "CLOSED", None)

@@ -2,6 +2,7 @@
 .git
 .github
 _backup
+site
 tests
 **/__pycache__
 **/*.py[cod]

@@ -4,6 +4,7 @@ import logging
 import multiprocessing
 import sqlite3
 import threading
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -121,13 +122,11 @@ def test_reviewers_never_see_the_token(client):
 
 # --- single use, expiry, state -----------------------------------------------
 
-def test_expired_token_is_refused(client):
+def test_expired_token_is_refused(client, monkeypatch):
+    monkeypatch.setenv("GOVERNANCE_RELEASE_TOKEN_TTL", "0.05")
     rid, token = _hold(client)
     _approve(client, rid)
-    conn = sqlite3.connect(db.DB_PATH)
-    conn.execute("UPDATE release_tokens SET expires_at = 0 WHERE request_id = ?", (rid,))
-    conn.commit()
-    conn.close()
+    time.sleep(0.1)
     r = _release(client, rid, token)
     assert r.status_code == 401 and "expired" in r.json()["detail"]
     assert _rows("SELECT 1 FROM compliance_log WHERE request_id = ?", f"{rid}:release") == []
@@ -268,3 +267,66 @@ def test_secrets_are_compared_in_constant_time(client, monkeypatch):
     _release(client, "unknown", token)
     assert len(calls) >= 4
     assert all(a == b for a, b in calls), calls
+
+
+# --- release refuses a tampered ledger / release tables ----------------------
+
+def _sql(sql, *args):
+    conn = sqlite3.connect(db.DB_PATH)
+    conn.execute(sql, args)
+    conn.commit()
+    conn.close()
+
+
+def _assert_refused(client, rid, token):
+    r = _release(client, rid, token)
+    assert r.status_code == 401
+    assert _rows("SELECT 1 FROM compliance_log WHERE request_id = ?", f"{rid}:release") == []
+
+
+def test_flipped_review_status_does_not_release(client):
+    rid, token = _hold(client)
+    _sql("UPDATE compliance_log SET review_status = 'APPROVED' WHERE request_id = ?", rid)
+    _assert_refused(client, rid, token)
+
+
+def test_approval_without_chained_record_does_not_release(client):
+    # A writer who also rechains rows but cannot forge a REVIEW_APPROVED record
+    # still needs one: the column alone is not enough.
+    rid, token = _hold(client)
+    _sql("UPDATE compliance_log SET review_status = 'APPROVED' WHERE request_id = ?", rid)
+    assert db._chained_approval is not None
+    conn = sqlite3.connect(db.DB_PATH)
+    try:
+        assert not db._chained_approval(conn, rid)
+    finally:
+        conn.close()
+
+
+def test_swapped_token_hash_does_not_release(client):
+    rid, _ = _hold(client)
+    _approve(client, rid)
+    mine = "attacker-token"
+    _sql("UPDATE release_tokens SET token_hash = ? WHERE request_id = ?",
+         db._token_hash(mine), rid)
+    _assert_refused(client, rid, mine)
+
+
+def test_extended_expiry_does_not_release(client):
+    rid, token = _hold(client)
+    _approve(client, rid)
+    _sql("UPDATE release_tokens SET expires_at = expires_at + 999999 WHERE request_id = ?", rid)
+    _assert_refused(client, rid, token)
+
+
+def test_edited_ledger_row_does_not_release(client):
+    rid, token = _hold(client)
+    _approve(client, rid)
+    _sql("UPDATE compliance_log SET rule_violated = 'x' WHERE request_id = ?", rid)
+    _assert_refused(client, rid, token)
+
+
+def test_keyed_binding_differs_with_hmac_key(client, monkeypatch):
+    plain = db._token_binding("r", "h", 1.0)
+    monkeypatch.setenv("LEDGER_HMAC_KEY", "k")
+    assert db._token_binding("r", "h", 1.0) != plain
