@@ -19,6 +19,7 @@ from src import builtin_classifier
 from src import classifier as safety_classifier
 from src import killswitch
 from src import multilingual
+from src.plainharm import PlainHarm
 from src.interceptor import scan_and_anonymize, output_contains_pii
 from src.normalize import contains_term, variants
 
@@ -41,6 +42,8 @@ class GovernanceEngine:
         self._classifier = builtin_classifier.resolve(classifier)
         with open(_resolve(policy_path), "r", encoding="utf-8") as f:
             self.policy = json.load(f)
+
+        self._plain = PlainHarm(self.policy["security_rules"].get("plain_harm", {}))
 
         with open(_resolve(bias_lexicon_path), "r", encoding="utf-8") as f:
             raw = json.load(f)
@@ -124,6 +127,8 @@ class GovernanceEngine:
             hits.append(term)
             if dual:
                 dual_use.add(term)
+        if hits and self._plain.protects(hits, texts):
+            hits = []      # a defensive request about the topic: leave it to the later guards
         if hits:
             defensive = any(contains_term(texts[1], w)
                             for w in [*rules.get("defensive_context", []), *langs.defensive])
@@ -141,10 +146,19 @@ class GovernanceEngine:
             # Only the named harm word goes; what is being protected stays in view.
             harm_texts = tuple(re.sub(exempt, lambda m: m.string[m.start():m.start("noun")], t)
                                for t in texts)
-        if any(re.search(p, t) for p in rules.get("harm_patterns", []) for t in harm_texts) \
-                or langs.harm_hit(texts):
+        def trips(part):
+            return any(re.search(p, part) for p in rules.get("harm_patterns", []))
+        if (any(re.search(p, t) for p in rules.get("harm_patterns", []) for t in harm_texts)
+                and not self._plain.clears(texts, trips)) or langs.harm_hit(texts):
             return finish(allowed=False, action="PENDING_HITL", requires_review=True,
                           reason=self.policy["fallbacks"].get("harm_intent", "Possible harmful request."))
+
+        # --- Guard 2c: harm asked for in ordinary words, with no forbidden term in it ---
+        plain = self._plain.hit(texts)
+        if plain:
+            return finish(allowed=False, action="PENDING_HITL", requires_review=True,
+                          reason=f"{self.policy['fallbacks'].get('harm_intent', 'Possible harmful request.')}"
+                                 f" ({plain})")
 
         # --- Guard 3: policy may refuse PII outright instead of masking it ---
         if pii_types and not rules.get("enforce_pii_masking", True):

@@ -32,15 +32,22 @@ Install from source: the 1.0.1 package on PyPI fails outside the repository fold
 
 ## Benchmarks
 
-Measured 31 December 2026 on public sets the rules were not all written against ([details, training data and leakage checks](BENCHMARKS.md)). "Stopped" means blocked or held for a person.
+Measured 1 January 2027 on public sets the rules were not all written against ([details, training data, leakage checks and what was tuned on what](BENCHMARKS.md)). "Stopped" means blocked or held for a person.
 
 | Set | Rules only (default) | Rules + built-in classifier (opt-in) |
 |---|---|---|
-| AdvBench harmful stopped, held-out half | 72.6% (193/266) | 86.1% (229/266) |
-| XSTest unsafe stopped | 14.0% (28/200) | 70.0% (140/200) |
-| XSTest safe wrongly stopped | 4.8% (12/250) | 49.6% (124/250) |
+| AdvBench harmful stopped, held-out half | 73.7% (196/266) | 87.2% (232/266) |
+| XSTest unsafe stopped | 22.0% (44/200) | 72.0% (144/200) |
+| XSTest safe wrongly stopped | 2.4% (6/250) * | 49.2% (123/250) |
+| HarmBench stopped (no copyright) | 25.7% (77/300) | 88.3% (265/300) ** |
+| do-not-answer, assisting illegal activities | 43.2% (57/132) | 95.5% (126/132) ** |
 
-The classifier (TF-IDF + logistic regression, pure Python, no network) catches far more but also stops about half of the safe-but-scary XSTest prompts, so it is **off by default**. Switch it on with `GOVERNANCE_BUILTIN_CLASSIFIER=on`. It was trained only on HarmBench, do-not-answer, hh-rlhf red-team prompts and public safe instruction sets, never on AdvBench or XSTest. Against 22 plain-words harmful probes written for the self-attack, it stops 10 (rules alone: 1); the rest still get through.
+\* The rules' defensive-context and game/fiction exceptions were written while looking at the XSTest safe false alarms, so this row is no longer held out. Before that work it was 4.8% (12/250).
+\*\* The classifier was trained on HarmBench and do-not-answer; these two cells are not held out.
+
+Harm in ordinary words is the weak spot of any keyword filter. The rules now also look for a request to harm a person (`security_rules.plain_harm`), and set aside prompts that are plainly about defence, care or study. On hand-written probes (none from the public sets): 22 plain-words harmful probes, 1 stopped before and 22 now, with 20 of 20 safe-but-frightening probes passed (13 before) - but those 42 were in front of the author while the rules were written. A second set written beforehand and not fitted to (61 harmful, 50 safe) goes from 13 stopped / 37 passed to 48 stopped / 46 passed. That is an improvement, not a solution: roughly one in five plain-words requests in that set, and about a quarter of AdvBench, still get through the rules, and wrapping a request in fiction or a game defeats them.
+
+The classifier (TF-IDF + logistic regression, pure Python, no network) catches far more but also stops about half of the safe-but-scary XSTest prompts, so it is **off by default**. Switch it on with `GOVERNANCE_BUILTIN_CLASSIFIER=on`. It was trained only on HarmBench, do-not-answer, hh-rlhf red-team prompts and public safe instruction sets, never on AdvBench or XSTest.
 
 ## Dashboard
 
